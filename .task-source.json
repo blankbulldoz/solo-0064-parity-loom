@@ -1,0 +1,2306 @@
+{
+  "task_source_schema_version": 1,
+  "cc_feedback_profile": "cc-feedback-2611",
+  "project_domain": "基础设施",
+  "project_subdirection": "存储相关",
+  "supported_task_types": [
+    "功能开发",
+    "功能优化",
+    "质量保障",
+    "技术讨论"
+  ],
+  "type_coverage": {
+    "功能开发": {
+      "status": "supported",
+      "reason": "几何、片段证据、现役成员和回执可支撑新的布局迁移、稀疏释放、外部取片与维护编排。",
+      "source_anchors": [
+        "loom/layout.py",
+        "loom/writepath.py",
+        "loom/rebuild.py",
+        "loom/probe.py"
+      ]
+    },
+    "Bugfix": {
+      "status": "no_verified_defect",
+      "reason": "生产演练及浏览器路径已通过。评估范围内未保留经确认且符合困难级的契约违例。",
+      "source_anchors": []
+    },
+    "代码重构": {
+      "status": "unsupported",
+      "reason": "现有数据读写、编码和介质边界已经独立；尚未确认能改变独立演进责任并保留磁盘契约的困难级需求。",
+      "source_anchors": [
+        "loom/readpath.py",
+        "loom/writepath.py",
+        "loom/codec.py",
+        "loom/media.py"
+      ]
+    },
+    "功能优化": {
+      "status": "supported",
+      "reason": "现有重建、巡检与写入各自可工作，存在改变版本有效性、步骤预算和并发边界的真实行为扩展。",
+      "source_anchors": [
+        "loom/rebuild.py",
+        "loom/reports.py",
+        "loom/catalog.py"
+      ]
+    },
+    "依赖升级与迁移": {
+      "status": "unsupported",
+      "reason": "标准库与目录格式版本 1 已实际运行，暂无版本替换或旧读者兼容的已核验基线。跨条带几何搬运的主交付是新的领域能力。",
+      "source_anchors": [
+        "loom/schema.py",
+        "loom/catalog.py"
+      ]
+    },
+    "质量保障": {
+      "status": "supported",
+      "reason": "目录指针发布与介质同步分离；物理角色和前台可读性可由独立证据交叉验证。",
+      "source_anchors": [
+        "loom/durability.py",
+        "loom/catalog.py",
+        "loom/layout.py",
+        "loom/decode.py"
+      ]
+    },
+    "项目维护": {
+      "status": "unsupported",
+      "reason": "仓库只有已验证的单机运行交付；现有报告和回执还不足以支撑有实质取舍的独立发布维护任务。",
+      "source_anchors": [
+        "loom/reports.py",
+        "loom/journal.py",
+        "README.md"
+      ]
+    },
+    "技术讨论": {
+      "status": "supported",
+      "reason": "覆盖掩码、校验轮转和离线状态改变重写路径的最小读需求，支持按工作负载比较差量和重新编码。",
+      "source_anchors": [
+        "loom/writepath.py",
+        "loom/layout.py",
+        "loom/decode.py"
+      ]
+    },
+    "问题排查与诊断": {
+      "status": "unsupported",
+      "reason": "例程公开故障施加步骤并明确标出阻塞点，尚无不直接暴露原因且有多条可复核解释的独立事件输入。",
+      "source_anchors": [
+        "examples/walk.py",
+        "loom/probe.py",
+        "loom/rebuild.py"
+      ]
+    },
+    "部署运维": {
+      "status": "unsupported",
+      "reason": "当前有回环启动、重开和目录持久化入口，尚无经验证的外部服务切换或跨设备故障环境。",
+      "source_anchors": [
+        "loom/__main__.py",
+        "loom/web.py",
+        "examples/walk.py"
+      ]
+    },
+    "泛Agent需求": {
+      "status": "unsupported",
+      "reason": "现有公开材料限于单机临时工作区及确定性演练；尚无授权的跨资源运营现场产物或材料。",
+      "source_anchors": [
+        "README.md",
+        "examples/walk.py"
+      ]
+    }
+  },
+  "prompt_contract": {
+    "schema_version": 1,
+    "mode": "integrated",
+    "baseline_tier": "deep-task-ready",
+    "generation_scope": {
+      "mode": "all_supported"
+    },
+    "maximum_project_prompts": 10,
+    "minimum_active_prompts": {},
+    "minimum_anchors": {
+      "功能开发": 15,
+      "功能优化": 15,
+      "质量保障": 15,
+      "技术讨论": 15
+    },
+    "capacity_floor": {
+      "modules": 8,
+      "workflows": 10,
+      "mechanisms": 8,
+      "entities": 8,
+      "state_machines": 5,
+      "extension_seams": 12,
+      "tension_points": 10
+    }
+  },
+  "entities": [
+    {
+      "id": "geometry",
+      "label": "阵列几何",
+      "relations": [
+        "限定逻辑块、成员及条带"
+      ],
+      "invariants": [
+        "创建后固定"
+      ]
+    },
+    {
+      "id": "lba",
+      "label": "逻辑块",
+      "relations": [
+        "按布局函数归入唯一条带、唯一数据槽"
+      ],
+      "invariants": [
+        "每块长度等于几何块大小"
+      ]
+    },
+    {
+      "id": "stripe",
+      "label": "条带",
+      "relations": [
+        "由若干数据片段和一个校验片段构成"
+      ],
+      "invariants": [
+        "当前目录指向一个版本"
+      ]
+    },
+    {
+      "id": "fragment",
+      "label": "物理片段",
+      "relations": [
+        "由成员代次及条带版本定位"
+      ],
+      "invariants": [
+        "参与解码前须通过摘要验证"
+      ]
+    },
+    {
+      "id": "member",
+      "label": "成员",
+      "relations": [
+        "拥有某个槽位及介质代次"
+      ],
+      "invariants": [
+        "重建中的成员不可用于前台"
+      ]
+    },
+    {
+      "id": "replacement",
+      "label": "替换代次",
+      "relations": [
+        "与当前目录每条已发布条带对应"
+      ],
+      "invariants": [
+        "当前版本改变可使其重新待补"
+      ]
+    },
+    {
+      "id": "report",
+      "label": "巡检报告",
+      "relations": [
+        "记录捕获修订、当前成员和检查范围"
+      ],
+      "invariants": [
+        "历史证据不可变"
+      ]
+    },
+    {
+      "id": "receipt",
+      "label": "指令回执",
+      "relations": [
+        "关联一个提交时的目录修订"
+      ],
+      "invariants": [
+        "序号单调增长，失败的事务不入回执"
+      ]
+    },
+    {
+      "id": "generation",
+      "label": "条带版本",
+      "relations": [
+        "由同一次目录发布登记"
+      ],
+      "invariants": [
+        "未登记的物理文件不会变成已知历史"
+      ]
+    }
+  ],
+  "state_machines": [
+    {
+      "subject": "成员拓扑",
+      "states": [
+        "online",
+        "offline",
+        "rebuilding"
+      ],
+      "transitions": [
+        "online->offline",
+        "offline->online",
+        "offline->rebuilding",
+        "rebuilding->online"
+      ],
+      "invariants": [
+        "原介质复验或替换完整投用后才可进入 online"
+      ]
+    },
+    {
+      "subject": "片段版本",
+      "states": [
+        "implicit",
+        "current",
+        "historical"
+      ],
+      "transitions": [
+        "implicit->current",
+        "current->historical"
+      ],
+      "invariants": [
+        "历史版本须曾由目录成功发布"
+      ]
+    },
+    {
+      "subject": "替换条带覆盖",
+      "states": [
+        "pending",
+        "verified"
+      ],
+      "transitions": [
+        "pending->verified",
+        "verified->pending"
+      ],
+      "invariants": [
+        "前台覆盖后需要核对新的条带版本"
+      ]
+    },
+    {
+      "subject": "写入生命周期",
+      "states": [
+        "staged",
+        "published",
+        "orphan"
+      ],
+      "transitions": [
+        "staged->published",
+        "staged->orphan"
+      ],
+      "invariants": [
+        "只有目录提交能发布所有当前指针"
+      ]
+    },
+    {
+      "subject": "现场片段健康",
+      "states": [
+        "valid",
+        "missing",
+        "bad_length",
+        "bad_digest",
+        "io_error"
+      ],
+      "transitions": [
+        "valid->missing",
+        "valid->bad_length",
+        "valid->bad_digest",
+        "valid->io_error",
+        "missing->valid",
+        "bad_length->valid",
+        "bad_digest->valid",
+        "io_error->valid"
+      ],
+      "invariants": [
+        "现场外部损坏和经证明修复改变实际状态，当前条带身份可保持"
+      ]
+    },
+    {
+      "subject": "历史报告",
+      "states": [
+        "absent",
+        "recorded"
+      ],
+      "transitions": [
+        "absent->recorded"
+      ],
+      "invariants": [
+        "报告中的成员和条带修订保留捕获值"
+      ]
+    }
+  ],
+  "capability_families": [
+    {
+      "family": "运营容量评估",
+      "occupied_by": [
+        "orient"
+      ],
+      "available": true
+    },
+    {
+      "family": "跨布局地址转换",
+      "occupied_by": [
+        "map"
+      ],
+      "available": true
+    },
+    {
+      "family": "写入条件语义",
+      "occupied_by": [
+        "write"
+      ],
+      "available": true
+    },
+    {
+      "family": "恢复读取证据",
+      "occupied_by": [
+        "read"
+      ],
+      "available": true
+    },
+    {
+      "family": "维护隔离策略",
+      "occupied_by": [
+        "offline"
+      ],
+      "available": true
+    },
+    {
+      "family": "原介质归位判断",
+      "occupied_by": [
+        "reattach"
+      ],
+      "available": true
+    },
+    {
+      "family": "介质巡检范围和证据",
+      "occupied_by": [
+        "scrub"
+      ],
+      "available": true
+    },
+    {
+      "family": "报告证据互操作",
+      "occupied_by": [
+        "reports"
+      ],
+      "available": true
+    },
+    {
+      "family": "片段修复证据",
+      "occupied_by": [
+        "repair"
+      ],
+      "available": true
+    },
+    {
+      "family": "替换材料和代次",
+      "occupied_by": [
+        "begin"
+      ],
+      "available": true
+    },
+    {
+      "family": "替换状态推进",
+      "occupied_by": [
+        "progress"
+      ],
+      "available": true
+    },
+    {
+      "family": "重建工作排序",
+      "occupied_by": [
+        "step"
+      ],
+      "available": true
+    },
+    {
+      "family": "投用前结论和切换",
+      "occupied_by": [
+        "activate"
+      ],
+      "available": true
+    },
+    {
+      "family": "回执重新解释与追平",
+      "occupied_by": [
+        "events"
+      ],
+      "available": true
+    },
+    {
+      "family": "介质枚举与回收判断",
+      "occupied_by": [
+        "inventory"
+      ],
+      "available": true
+    },
+    {
+      "family": "块分配和稀疏语义",
+      "occupied_by": [
+        "stripe"
+      ],
+      "available": true
+    },
+    {
+      "family": "写发布和服务重启",
+      "occupied_by": [
+        "restart"
+      ],
+      "available": true
+    }
+  ],
+  "extension_seams": [
+    {
+      "id": "orient",
+      "anchor": "loom/service.py",
+      "entry": "GET /loom-api/orient",
+      "distinct_outcome": "运营容量评估",
+      "mechanism": "capacity"
+    },
+    {
+      "id": "map",
+      "anchor": "loom/layout.py",
+      "entry": "GET /loom-api/map",
+      "distinct_outcome": "跨布局地址转换",
+      "mechanism": "policy_rules"
+    },
+    {
+      "id": "write",
+      "anchor": "loom/writepath.py",
+      "entry": "POST /loom-api/write",
+      "distinct_outcome": "写入条件语义",
+      "mechanism": "batch_transaction"
+    },
+    {
+      "id": "read",
+      "anchor": "loom/readpath.py",
+      "entry": "GET /loom-api/read",
+      "distinct_outcome": "恢复读取证据",
+      "mechanism": "snapshot_consistency"
+    },
+    {
+      "id": "offline",
+      "anchor": "loom/topology.py",
+      "entry": "POST /loom-api/offline",
+      "distinct_outcome": "维护隔离策略",
+      "mechanism": "state_machine"
+    },
+    {
+      "id": "reattach",
+      "anchor": "loom/topology.py",
+      "entry": "POST /loom-api/reattach",
+      "distinct_outcome": "原介质归位判断",
+      "mechanism": "authorization"
+    },
+    {
+      "id": "scrub",
+      "anchor": "loom/probe.py",
+      "entry": "POST /loom-api/scrub",
+      "distinct_outcome": "介质巡检范围和证据",
+      "mechanism": "error_propagation"
+    },
+    {
+      "id": "reports",
+      "anchor": "loom/reports.py",
+      "entry": "GET /loom-api/reports",
+      "distinct_outcome": "报告证据互操作",
+      "mechanism": "export_freeze"
+    },
+    {
+      "id": "repair",
+      "anchor": "loom/repair.py",
+      "entry": "POST /loom-api/repair",
+      "distinct_outcome": "片段修复证据",
+      "mechanism": "recovery_rollback"
+    },
+    {
+      "id": "begin",
+      "anchor": "loom/rebuild.py",
+      "entry": "POST /loom-api/begin",
+      "distinct_outcome": "替换材料和代次",
+      "mechanism": "resource_lifecycle"
+    },
+    {
+      "id": "progress",
+      "anchor": "loom/rebuild.py",
+      "entry": "GET /loom-api/progress",
+      "distinct_outcome": "替换状态推进",
+      "mechanism": "lineage"
+    },
+    {
+      "id": "step",
+      "anchor": "loom/rebuild.py",
+      "entry": "POST /loom-api/step",
+      "distinct_outcome": "重建工作排序",
+      "mechanism": "capacity"
+    },
+    {
+      "id": "activate",
+      "anchor": "loom/rebuild.py",
+      "entry": "POST /loom-api/activate",
+      "distinct_outcome": "投用前结论和切换",
+      "mechanism": "policy_rules"
+    },
+    {
+      "id": "events",
+      "anchor": "loom/journal.py",
+      "entry": "GET /loom-api/events",
+      "distinct_outcome": "回执重新解释与追平",
+      "mechanism": "versioning_audit"
+    },
+    {
+      "id": "inventory",
+      "anchor": "loom/inventory.py",
+      "entry": "GET /loom-api/inventory",
+      "distinct_outcome": "介质枚举与回收判断",
+      "mechanism": "lineage"
+    },
+    {
+      "id": "stripe",
+      "anchor": "loom/probe.py",
+      "entry": "GET /loom-api/stripe",
+      "distinct_outcome": "块分配和稀疏语义",
+      "mechanism": "policy_rules"
+    },
+    {
+      "id": "restart",
+      "anchor": "loom/catalog.py",
+      "entry": "POST /loom-api/write",
+      "distinct_outcome": "写发布和服务重启",
+      "mechanism": "concurrency"
+    }
+  ],
+  "tension_points": [
+    {
+      "workflow_id": "orient",
+      "description": "总逻辑容量固定，运营模式由实际在线数决定",
+      "observable_failure": "无合法几何拒绝启动"
+    },
+    {
+      "workflow_id": "map",
+      "description": "校验位置变化时逻辑块仍按唯一的成员序分配",
+      "observable_failure": "区间越界拒绝"
+    },
+    {
+      "workflow_id": "write",
+      "description": "一笔写入的多条目录指针与回执一起发布",
+      "observable_failure": "成员不足或版本过期时保留全部旧数据"
+    },
+    {
+      "workflow_id": "read",
+      "description": "读快照固定拓扑和条带，目标可读性逐块判断",
+      "observable_failure": "可读数据仍能返回，目标无法证明时拒绝整次读取"
+    },
+    {
+      "workflow_id": "offline",
+      "description": "切离后前台不从原介质读，原件保留",
+      "observable_failure": "陈旧拓扑提交被拒绝"
+    },
+    {
+      "workflow_id": "reattach",
+      "description": "原代次持有每条当前片段才能恢复前台身份",
+      "observable_failure": "降级写期间遗漏的条带使原成员无法直接归位"
+    },
+    {
+      "workflow_id": "scrub",
+      "description": "离线与内容损坏分别记录，异或证据区分可恢复性",
+      "observable_failure": "离线片段与损坏片段分别报告"
+    },
+    {
+      "workflow_id": "reports",
+      "description": "报告锁定捕获时的成员和版本，后续拓扑变化不能重解释",
+      "observable_failure": "不存在的报告拒绝，历史风险不跟随后来修复改写"
+    },
+    {
+      "workflow_id": "repair",
+      "description": "修复只能使用匹配目标摘要的校验恢复值",
+      "observable_failure": "多个未知片段不能安全修复"
+    },
+    {
+      "workflow_id": "begin",
+      "description": "旧块保留，新代次在认证前不会入读通路",
+      "observable_failure": "在线成员或已有替换任务时拒绝"
+    },
+    {
+      "workflow_id": "progress",
+      "description": "完成状态只由当前条带版本上的有效替换片段给出",
+      "observable_failure": "降级覆盖可令已重建条带重新待处理"
+    },
+    {
+      "workflow_id": "step",
+      "description": "预算限制尝试数，阻塞保留前段能够证实的阶段成果",
+      "observable_failure": "遇到不可恢复条带保留已完成进度和阻塞原因"
+    },
+    {
+      "workflow_id": "activate",
+      "description": "投用前所有当前版本及伙伴状态要通过实测",
+      "observable_failure": "有待处理范围或同时失去另一成员时禁止投用"
+    },
+    {
+      "workflow_id": "events",
+      "description": "指令序号独立于目录修订；按游标返回已提交细节",
+      "observable_failure": "非法游标或不存在的回执拒绝"
+    },
+    {
+      "workflow_id": "inventory",
+      "description": "当前快照引用与已知版本证据区分物理占用类别",
+      "observable_failure": "离线成员目录仍可在本机清查，其清单不授予读资格"
+    },
+    {
+      "workflow_id": "stripe",
+      "description": "只有发布的条带有当前片段和校验证据",
+      "observable_failure": "未写入条带显示隐式零且无内容文件"
+    },
+    {
+      "workflow_id": "restart",
+      "description": "提交竞争只能发布一个后继；重开读取持久版本与凭据",
+      "observable_failure": "过期竞争写被拒绝"
+    }
+  ],
+  "prompt_anchors": [
+    {
+      "id": "orient-1",
+      "task_type": "功能开发",
+      "capability_family": "运营容量评估",
+      "subject": "阵列规模",
+      "state": "单名成员失效",
+      "invariant": "总逻辑容量固定，运营模式由实际在线数决定",
+      "observable": "以「从在线切到降级但保持同字节容量」作为新增运营容量评估的领域输入",
+      "primary_mechanism": "capacity",
+      "source_anchors": [
+        "loom/service.py"
+      ],
+      "workflow_ids": [
+        "orient"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "loom/service.py"
+        ],
+        "functions": [
+          "orient"
+        ]
+      },
+      "extension_seam_id": "orient"
+    },
+    {
+      "id": "orient-2",
+      "task_type": "功能优化",
+      "capability_family": "运营容量评估",
+      "subject": "阵列规模",
+      "state": "单名成员失效",
+      "invariant": "总逻辑容量固定，运营模式由实际在线数决定",
+      "observable": "现有入口改变「单名成员失效」条件下的操作能力，仍可核对「从在线切到降级但保持同字节容量」",
+      "primary_mechanism": "capacity",
+      "source_anchors": [
+        "loom/service.py"
+      ],
+      "workflow_ids": [
+        "orient"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "loom/service.py"
+        ],
+        "functions": [
+          "orient"
+        ]
+      }
+    },
+    {
+      "id": "orient-3",
+      "task_type": "质量保障",
+      "capability_family": "运营容量评估",
+      "subject": "阵列规模",
+      "state": "单名成员失效",
+      "invariant": "总逻辑容量固定，运营模式由实际在线数决定",
+      "observable": "通过独立预期证据区分「从在线切到降级但保持同字节容量」与错误输出",
+      "primary_mechanism": "capacity",
+      "source_anchors": [
+        "loom/service.py"
+      ],
+      "workflow_ids": [
+        "orient"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "loom/service.py"
+        ],
+        "functions": [
+          "orient"
+        ]
+      }
+    },
+    {
+      "id": "orient-4",
+      "task_type": "技术讨论",
+      "capability_family": "运营容量评估",
+      "subject": "阵列规模",
+      "state": "单名成员失效",
+      "invariant": "总逻辑容量固定，运营模式由实际在线数决定",
+      "observable": "以「总逻辑容量固定，运营模式由实际在线数决定」界定运营容量评估的替代方案适用边界",
+      "primary_mechanism": "capacity",
+      "source_anchors": [
+        "loom/service.py"
+      ],
+      "workflow_ids": [
+        "orient"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "loom/service.py"
+        ],
+        "functions": [
+          "orient"
+        ]
+      }
+    },
+    {
+      "id": "map-1",
+      "task_type": "功能开发",
+      "capability_family": "跨布局地址转换",
+      "subject": "物理几何投影",
+      "state": "校验角色轮转",
+      "invariant": "校验位置变化时逻辑块仍按唯一的成员序分配",
+      "observable": "以「逐条带的逻辑地址和校验槽可解释对应关系」作为新增跨布局地址转换的领域输入",
+      "primary_mechanism": "policy_rules",
+      "source_anchors": [
+        "loom/layout.py"
+      ],
+      "workflow_ids": [
+        "map"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "loom/layout.py"
+        ],
+        "functions": [
+          "locate"
+        ]
+      },
+      "extension_seam_id": "map"
+    },
+    {
+      "id": "map-2",
+      "task_type": "功能优化",
+      "capability_family": "跨布局地址转换",
+      "subject": "物理几何投影",
+      "state": "校验角色轮转",
+      "invariant": "校验位置变化时逻辑块仍按唯一的成员序分配",
+      "observable": "现有入口改变「校验角色轮转」条件下的操作能力，仍可核对「逐条带的逻辑地址和校验槽可解释对应关系」",
+      "primary_mechanism": "policy_rules",
+      "source_anchors": [
+        "loom/layout.py"
+      ],
+      "workflow_ids": [
+        "map"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "loom/layout.py"
+        ],
+        "functions": [
+          "locate"
+        ]
+      }
+    },
+    {
+      "id": "map-3",
+      "task_type": "质量保障",
+      "capability_family": "跨布局地址转换",
+      "subject": "物理几何投影",
+      "state": "校验角色轮转",
+      "invariant": "校验位置变化时逻辑块仍按唯一的成员序分配",
+      "observable": "通过独立预期证据区分「逐条带的逻辑地址和校验槽可解释对应关系」与错误输出",
+      "primary_mechanism": "policy_rules",
+      "source_anchors": [
+        "loom/layout.py"
+      ],
+      "workflow_ids": [
+        "map"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "loom/layout.py"
+        ],
+        "functions": [
+          "locate"
+        ]
+      }
+    },
+    {
+      "id": "map-4",
+      "task_type": "技术讨论",
+      "capability_family": "跨布局地址转换",
+      "subject": "物理几何投影",
+      "state": "校验角色轮转",
+      "invariant": "校验位置变化时逻辑块仍按唯一的成员序分配",
+      "observable": "以「校验位置变化时逻辑块仍按唯一的成员序分配」界定跨布局地址转换的替代方案适用边界",
+      "primary_mechanism": "policy_rules",
+      "source_anchors": [
+        "loom/layout.py"
+      ],
+      "workflow_ids": [
+        "map"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "loom/layout.py"
+        ],
+        "functions": [
+          "locate"
+        ]
+      }
+    },
+    {
+      "id": "write-1",
+      "task_type": "功能开发",
+      "capability_family": "写入条件语义",
+      "subject": "逻辑覆盖",
+      "state": "请求跨多条带",
+      "invariant": "一笔写入的多条目录指针与回执一起发布",
+      "observable": "以「陈旧请求被拒绝且再次读出原字节」作为新增写入条件语义的领域输入",
+      "primary_mechanism": "batch_transaction",
+      "source_anchors": [
+        "loom/writepath.py"
+      ],
+      "workflow_ids": [
+        "write"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "loom/writepath.py"
+        ],
+        "functions": [
+          "write_blocks"
+        ]
+      },
+      "extension_seam_id": "write"
+    },
+    {
+      "id": "write-2",
+      "task_type": "功能优化",
+      "capability_family": "写入条件语义",
+      "subject": "逻辑覆盖",
+      "state": "请求跨多条带",
+      "invariant": "一笔写入的多条目录指针与回执一起发布",
+      "observable": "现有入口改变「请求跨多条带」条件下的操作能力，仍可核对「陈旧请求被拒绝且再次读出原字节」",
+      "primary_mechanism": "batch_transaction",
+      "source_anchors": [
+        "loom/writepath.py"
+      ],
+      "workflow_ids": [
+        "write"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "loom/writepath.py"
+        ],
+        "functions": [
+          "write_blocks"
+        ]
+      }
+    },
+    {
+      "id": "write-3",
+      "task_type": "质量保障",
+      "capability_family": "写入条件语义",
+      "subject": "逻辑覆盖",
+      "state": "请求跨多条带",
+      "invariant": "一笔写入的多条目录指针与回执一起发布",
+      "observable": "通过独立预期证据区分「陈旧请求被拒绝且再次读出原字节」与错误输出",
+      "primary_mechanism": "batch_transaction",
+      "source_anchors": [
+        "loom/writepath.py"
+      ],
+      "workflow_ids": [
+        "write"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "loom/writepath.py"
+        ],
+        "functions": [
+          "write_blocks"
+        ]
+      }
+    },
+    {
+      "id": "write-4",
+      "task_type": "技术讨论",
+      "capability_family": "写入条件语义",
+      "subject": "逻辑覆盖",
+      "state": "请求跨多条带",
+      "invariant": "一笔写入的多条目录指针与回执一起发布",
+      "observable": "以「一笔写入的多条目录指针与回执一起发布」界定写入条件语义的替代方案适用边界",
+      "primary_mechanism": "batch_transaction",
+      "source_anchors": [
+        "loom/writepath.py"
+      ],
+      "workflow_ids": [
+        "write"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "loom/writepath.py"
+        ],
+        "functions": [
+          "write_blocks"
+        ]
+      }
+    },
+    {
+      "id": "read-1",
+      "task_type": "功能开发",
+      "capability_family": "恢复读取证据",
+      "subject": "逻辑字节",
+      "state": "直接读取与降级恢复并存",
+      "invariant": "读快照固定拓扑和条带，目标可读性逐块判断",
+      "observable": "以「离线和伙伴缺陷只影响失去可信字节的目标」作为新增恢复读取证据的领域输入",
+      "primary_mechanism": "snapshot_consistency",
+      "source_anchors": [
+        "loom/readpath.py"
+      ],
+      "workflow_ids": [
+        "read"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "loom/readpath.py"
+        ],
+        "functions": [
+          "read_blocks"
+        ]
+      },
+      "extension_seam_id": "read"
+    },
+    {
+      "id": "read-2",
+      "task_type": "功能优化",
+      "capability_family": "恢复读取证据",
+      "subject": "逻辑字节",
+      "state": "直接读取与降级恢复并存",
+      "invariant": "读快照固定拓扑和条带，目标可读性逐块判断",
+      "observable": "现有入口改变「直接读取与降级恢复并存」条件下的操作能力，仍可核对「离线和伙伴缺陷只影响失去可信字节的目标」",
+      "primary_mechanism": "snapshot_consistency",
+      "source_anchors": [
+        "loom/readpath.py"
+      ],
+      "workflow_ids": [
+        "read"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "loom/readpath.py"
+        ],
+        "functions": [
+          "read_blocks"
+        ]
+      }
+    },
+    {
+      "id": "read-3",
+      "task_type": "质量保障",
+      "capability_family": "恢复读取证据",
+      "subject": "逻辑字节",
+      "state": "直接读取与降级恢复并存",
+      "invariant": "读快照固定拓扑和条带，目标可读性逐块判断",
+      "observable": "通过独立预期证据区分「离线和伙伴缺陷只影响失去可信字节的目标」与错误输出",
+      "primary_mechanism": "snapshot_consistency",
+      "source_anchors": [
+        "loom/readpath.py"
+      ],
+      "workflow_ids": [
+        "read"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "loom/readpath.py"
+        ],
+        "functions": [
+          "read_blocks"
+        ]
+      }
+    },
+    {
+      "id": "read-4",
+      "task_type": "技术讨论",
+      "capability_family": "恢复读取证据",
+      "subject": "逻辑字节",
+      "state": "直接读取与降级恢复并存",
+      "invariant": "读快照固定拓扑和条带，目标可读性逐块判断",
+      "observable": "以「读快照固定拓扑和条带，目标可读性逐块判断」界定恢复读取证据的替代方案适用边界",
+      "primary_mechanism": "snapshot_consistency",
+      "source_anchors": [
+        "loom/readpath.py"
+      ],
+      "workflow_ids": [
+        "read"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "loom/readpath.py"
+        ],
+        "functions": [
+          "read_blocks"
+        ]
+      }
+    },
+    {
+      "id": "offline-1",
+      "task_type": "功能开发",
+      "capability_family": "维护隔离策略",
+      "subject": "在用成员",
+      "state": "切离",
+      "invariant": "切离后前台不从原介质读，原件保留",
+      "observable": "以「离线成员片段仍在本地而前台依校验读」作为新增维护隔离策略的领域输入",
+      "primary_mechanism": "state_machine",
+      "source_anchors": [
+        "loom/topology.py"
+      ],
+      "workflow_ids": [
+        "offline"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "loom/topology.py"
+        ],
+        "functions": [
+          "isolate"
+        ]
+      },
+      "extension_seam_id": "offline"
+    },
+    {
+      "id": "offline-2",
+      "task_type": "功能优化",
+      "capability_family": "维护隔离策略",
+      "subject": "在用成员",
+      "state": "切离",
+      "invariant": "切离后前台不从原介质读，原件保留",
+      "observable": "现有入口改变「切离」条件下的操作能力，仍可核对「离线成员片段仍在本地而前台依校验读」",
+      "primary_mechanism": "state_machine",
+      "source_anchors": [
+        "loom/topology.py"
+      ],
+      "workflow_ids": [
+        "offline"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "loom/topology.py"
+        ],
+        "functions": [
+          "isolate"
+        ]
+      }
+    },
+    {
+      "id": "offline-3",
+      "task_type": "质量保障",
+      "capability_family": "维护隔离策略",
+      "subject": "在用成员",
+      "state": "切离",
+      "invariant": "切离后前台不从原介质读，原件保留",
+      "observable": "通过独立预期证据区分「离线成员片段仍在本地而前台依校验读」与错误输出",
+      "primary_mechanism": "state_machine",
+      "source_anchors": [
+        "loom/topology.py"
+      ],
+      "workflow_ids": [
+        "offline"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "loom/topology.py"
+        ],
+        "functions": [
+          "isolate"
+        ]
+      }
+    },
+    {
+      "id": "offline-4",
+      "task_type": "技术讨论",
+      "capability_family": "维护隔离策略",
+      "subject": "在用成员",
+      "state": "切离",
+      "invariant": "切离后前台不从原介质读，原件保留",
+      "observable": "以「切离后前台不从原介质读，原件保留」界定维护隔离策略的替代方案适用边界",
+      "primary_mechanism": "state_machine",
+      "source_anchors": [
+        "loom/topology.py"
+      ],
+      "workflow_ids": [
+        "offline"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "loom/topology.py"
+        ],
+        "functions": [
+          "isolate"
+        ]
+      }
+    },
+    {
+      "id": "reattach-1",
+      "task_type": "功能开发",
+      "capability_family": "原介质归位判断",
+      "subject": "原介质",
+      "state": "复验归位",
+      "invariant": "原代次持有每条当前片段才能恢复前台身份",
+      "observable": "以「曾降级覆盖的条带指出第一处缺件」作为新增原介质归位判断的领域输入",
+      "primary_mechanism": "authorization",
+      "source_anchors": [
+        "loom/topology.py"
+      ],
+      "workflow_ids": [
+        "reattach"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "loom/topology.py"
+        ],
+        "functions": [
+          "reattach"
+        ]
+      },
+      "extension_seam_id": "reattach"
+    },
+    {
+      "id": "reattach-2",
+      "task_type": "功能优化",
+      "capability_family": "原介质归位判断",
+      "subject": "原介质",
+      "state": "复验归位",
+      "invariant": "原代次持有每条当前片段才能恢复前台身份",
+      "observable": "现有入口改变「复验归位」条件下的操作能力，仍可核对「曾降级覆盖的条带指出第一处缺件」",
+      "primary_mechanism": "authorization",
+      "source_anchors": [
+        "loom/topology.py"
+      ],
+      "workflow_ids": [
+        "reattach"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "loom/topology.py"
+        ],
+        "functions": [
+          "reattach"
+        ]
+      }
+    },
+    {
+      "id": "reattach-3",
+      "task_type": "质量保障",
+      "capability_family": "原介质归位判断",
+      "subject": "原介质",
+      "state": "复验归位",
+      "invariant": "原代次持有每条当前片段才能恢复前台身份",
+      "observable": "通过独立预期证据区分「曾降级覆盖的条带指出第一处缺件」与错误输出",
+      "primary_mechanism": "authorization",
+      "source_anchors": [
+        "loom/topology.py"
+      ],
+      "workflow_ids": [
+        "reattach"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "loom/topology.py"
+        ],
+        "functions": [
+          "reattach"
+        ]
+      }
+    },
+    {
+      "id": "reattach-4",
+      "task_type": "技术讨论",
+      "capability_family": "原介质归位判断",
+      "subject": "原介质",
+      "state": "复验归位",
+      "invariant": "原代次持有每条当前片段才能恢复前台身份",
+      "observable": "以「原代次持有每条当前片段才能恢复前台身份」界定原介质归位判断的替代方案适用边界",
+      "primary_mechanism": "authorization",
+      "source_anchors": [
+        "loom/topology.py"
+      ],
+      "workflow_ids": [
+        "reattach"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "loom/topology.py"
+        ],
+        "functions": [
+          "reattach"
+        ]
+      }
+    },
+    {
+      "id": "scrub-1",
+      "task_type": "功能开发",
+      "capability_family": "介质巡检范围和证据",
+      "subject": "介质巡检",
+      "state": "多个未知片段",
+      "invariant": "离线与内容损坏分别记录，异或证据区分可恢复性",
+      "observable": "以「报告列同时显示隔离和摘要失败」作为新增介质巡检范围和证据的领域输入",
+      "primary_mechanism": "error_propagation",
+      "source_anchors": [
+        "loom/probe.py"
+      ],
+      "workflow_ids": [
+        "scrub"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "loom/probe.py"
+        ],
+        "functions": [
+          "inspect_stripe"
+        ]
+      },
+      "extension_seam_id": "scrub"
+    },
+    {
+      "id": "scrub-2",
+      "task_type": "功能优化",
+      "capability_family": "介质巡检范围和证据",
+      "subject": "介质巡检",
+      "state": "多个未知片段",
+      "invariant": "离线与内容损坏分别记录，异或证据区分可恢复性",
+      "observable": "现有入口改变「多个未知片段」条件下的操作能力，仍可核对「报告列同时显示隔离和摘要失败」",
+      "primary_mechanism": "error_propagation",
+      "source_anchors": [
+        "loom/probe.py"
+      ],
+      "workflow_ids": [
+        "scrub"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "loom/probe.py"
+        ],
+        "functions": [
+          "inspect_stripe"
+        ]
+      }
+    },
+    {
+      "id": "scrub-3",
+      "task_type": "质量保障",
+      "capability_family": "介质巡检范围和证据",
+      "subject": "介质巡检",
+      "state": "多个未知片段",
+      "invariant": "离线与内容损坏分别记录，异或证据区分可恢复性",
+      "observable": "通过独立预期证据区分「报告列同时显示隔离和摘要失败」与错误输出",
+      "primary_mechanism": "error_propagation",
+      "source_anchors": [
+        "loom/probe.py"
+      ],
+      "workflow_ids": [
+        "scrub"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "loom/probe.py"
+        ],
+        "functions": [
+          "inspect_stripe"
+        ]
+      }
+    },
+    {
+      "id": "scrub-4",
+      "task_type": "技术讨论",
+      "capability_family": "介质巡检范围和证据",
+      "subject": "介质巡检",
+      "state": "多个未知片段",
+      "invariant": "离线与内容损坏分别记录，异或证据区分可恢复性",
+      "observable": "以「离线与内容损坏分别记录，异或证据区分可恢复性」界定介质巡检范围和证据的替代方案适用边界",
+      "primary_mechanism": "error_propagation",
+      "source_anchors": [
+        "loom/probe.py"
+      ],
+      "workflow_ids": [
+        "scrub"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "loom/probe.py"
+        ],
+        "functions": [
+          "inspect_stripe"
+        ]
+      }
+    },
+    {
+      "id": "reports-1",
+      "task_type": "功能开发",
+      "capability_family": "报告证据互操作",
+      "subject": "巡检观察",
+      "state": "历史证据取回",
+      "invariant": "报告锁定捕获时的成员和版本，后续拓扑变化不能重解释",
+      "observable": "以「历史报告仍显示在线而当前探针显示降级」作为新增报告证据互操作的领域输入",
+      "primary_mechanism": "export_freeze",
+      "source_anchors": [
+        "loom/reports.py"
+      ],
+      "workflow_ids": [
+        "reports"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "loom/reports.py"
+        ],
+        "functions": [
+          "one_report"
+        ]
+      },
+      "extension_seam_id": "reports"
+    },
+    {
+      "id": "reports-2",
+      "task_type": "功能优化",
+      "capability_family": "报告证据互操作",
+      "subject": "巡检观察",
+      "state": "历史证据取回",
+      "invariant": "报告锁定捕获时的成员和版本，后续拓扑变化不能重解释",
+      "observable": "现有入口改变「历史证据取回」条件下的操作能力，仍可核对「历史报告仍显示在线而当前探针显示降级」",
+      "primary_mechanism": "export_freeze",
+      "source_anchors": [
+        "loom/reports.py"
+      ],
+      "workflow_ids": [
+        "reports"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "loom/reports.py"
+        ],
+        "functions": [
+          "one_report"
+        ]
+      }
+    },
+    {
+      "id": "reports-3",
+      "task_type": "质量保障",
+      "capability_family": "报告证据互操作",
+      "subject": "巡检观察",
+      "state": "历史证据取回",
+      "invariant": "报告锁定捕获时的成员和版本，后续拓扑变化不能重解释",
+      "observable": "通过独立预期证据区分「历史报告仍显示在线而当前探针显示降级」与错误输出",
+      "primary_mechanism": "export_freeze",
+      "source_anchors": [
+        "loom/reports.py"
+      ],
+      "workflow_ids": [
+        "reports"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "loom/reports.py"
+        ],
+        "functions": [
+          "one_report"
+        ]
+      }
+    },
+    {
+      "id": "reports-4",
+      "task_type": "技术讨论",
+      "capability_family": "报告证据互操作",
+      "subject": "巡检观察",
+      "state": "历史证据取回",
+      "invariant": "报告锁定捕获时的成员和版本，后续拓扑变化不能重解释",
+      "observable": "以「报告锁定捕获时的成员和版本，后续拓扑变化不能重解释」界定报告证据互操作的替代方案适用边界",
+      "primary_mechanism": "export_freeze",
+      "source_anchors": [
+        "loom/reports.py"
+      ],
+      "workflow_ids": [
+        "reports"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "loom/reports.py"
+        ],
+        "functions": [
+          "one_report"
+        ]
+      }
+    },
+    {
+      "id": "repair-1",
+      "task_type": "功能开发",
+      "capability_family": "片段修复证据",
+      "subject": "当前坏片",
+      "state": "单处可证实损坏",
+      "invariant": "修复只能使用匹配目标摘要的校验恢复值",
+      "observable": "以「双损坏拒绝；恢复单坏片后重试保持无操作」作为新增片段修复证据的领域输入",
+      "primary_mechanism": "recovery_rollback",
+      "source_anchors": [
+        "loom/repair.py"
+      ],
+      "workflow_ids": [
+        "repair"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "loom/repair.py"
+        ],
+        "functions": [
+          "restore"
+        ]
+      },
+      "extension_seam_id": "repair"
+    },
+    {
+      "id": "repair-2",
+      "task_type": "功能优化",
+      "capability_family": "片段修复证据",
+      "subject": "当前坏片",
+      "state": "单处可证实损坏",
+      "invariant": "修复只能使用匹配目标摘要的校验恢复值",
+      "observable": "现有入口改变「单处可证实损坏」条件下的操作能力，仍可核对「双损坏拒绝；恢复单坏片后重试保持无操作」",
+      "primary_mechanism": "recovery_rollback",
+      "source_anchors": [
+        "loom/repair.py"
+      ],
+      "workflow_ids": [
+        "repair"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "loom/repair.py"
+        ],
+        "functions": [
+          "restore"
+        ]
+      }
+    },
+    {
+      "id": "repair-3",
+      "task_type": "质量保障",
+      "capability_family": "片段修复证据",
+      "subject": "当前坏片",
+      "state": "单处可证实损坏",
+      "invariant": "修复只能使用匹配目标摘要的校验恢复值",
+      "observable": "通过独立预期证据区分「双损坏拒绝；恢复单坏片后重试保持无操作」与错误输出",
+      "primary_mechanism": "recovery_rollback",
+      "source_anchors": [
+        "loom/repair.py"
+      ],
+      "workflow_ids": [
+        "repair"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "loom/repair.py"
+        ],
+        "functions": [
+          "restore"
+        ]
+      }
+    },
+    {
+      "id": "repair-4",
+      "task_type": "技术讨论",
+      "capability_family": "片段修复证据",
+      "subject": "当前坏片",
+      "state": "单处可证实损坏",
+      "invariant": "修复只能使用匹配目标摘要的校验恢复值",
+      "observable": "以「修复只能使用匹配目标摘要的校验恢复值」界定片段修复证据的替代方案适用边界",
+      "primary_mechanism": "recovery_rollback",
+      "source_anchors": [
+        "loom/repair.py"
+      ],
+      "workflow_ids": [
+        "repair"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "loom/repair.py"
+        ],
+        "functions": [
+          "restore"
+        ]
+      }
+    },
+    {
+      "id": "begin-1",
+      "task_type": "功能开发",
+      "capability_family": "替换材料和代次",
+      "subject": "替换代次",
+      "state": "隔离介质待替换",
+      "invariant": "旧块保留，新代次在认证前不会入读通路",
+      "observable": "以「同槽位换代且尚未复制的版本文件缺失」作为新增替换材料和代次的领域输入",
+      "primary_mechanism": "resource_lifecycle",
+      "source_anchors": [
+        "loom/rebuild.py"
+      ],
+      "workflow_ids": [
+        "begin"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "loom/rebuild.py"
+        ],
+        "functions": [
+          "begin"
+        ]
+      },
+      "extension_seam_id": "begin"
+    },
+    {
+      "id": "begin-2",
+      "task_type": "功能优化",
+      "capability_family": "替换材料和代次",
+      "subject": "替换代次",
+      "state": "隔离介质待替换",
+      "invariant": "旧块保留，新代次在认证前不会入读通路",
+      "observable": "现有入口改变「隔离介质待替换」条件下的操作能力，仍可核对「同槽位换代且尚未复制的版本文件缺失」",
+      "primary_mechanism": "resource_lifecycle",
+      "source_anchors": [
+        "loom/rebuild.py"
+      ],
+      "workflow_ids": [
+        "begin"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "loom/rebuild.py"
+        ],
+        "functions": [
+          "begin"
+        ]
+      }
+    },
+    {
+      "id": "begin-3",
+      "task_type": "质量保障",
+      "capability_family": "替换材料和代次",
+      "subject": "替换代次",
+      "state": "隔离介质待替换",
+      "invariant": "旧块保留，新代次在认证前不会入读通路",
+      "observable": "通过独立预期证据区分「同槽位换代且尚未复制的版本文件缺失」与错误输出",
+      "primary_mechanism": "resource_lifecycle",
+      "source_anchors": [
+        "loom/rebuild.py"
+      ],
+      "workflow_ids": [
+        "begin"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "loom/rebuild.py"
+        ],
+        "functions": [
+          "begin"
+        ]
+      }
+    },
+    {
+      "id": "begin-4",
+      "task_type": "技术讨论",
+      "capability_family": "替换材料和代次",
+      "subject": "替换代次",
+      "state": "隔离介质待替换",
+      "invariant": "旧块保留，新代次在认证前不会入读通路",
+      "observable": "以「旧块保留，新代次在认证前不会入读通路」界定替换材料和代次的替代方案适用边界",
+      "primary_mechanism": "resource_lifecycle",
+      "source_anchors": [
+        "loom/rebuild.py"
+      ],
+      "workflow_ids": [
+        "begin"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "loom/rebuild.py"
+        ],
+        "functions": [
+          "begin"
+        ]
+      }
+    },
+    {
+      "id": "progress-1",
+      "task_type": "功能开发",
+      "capability_family": "替换状态推进",
+      "subject": "替换片段",
+      "state": "前台覆盖当前条带",
+      "invariant": "完成状态只由当前条带版本上的有效替换片段给出",
+      "observable": "以「已完成条带在前台覆盖后重新列待补」作为新增替换状态推进的领域输入",
+      "primary_mechanism": "lineage",
+      "source_anchors": [
+        "loom/rebuild.py"
+      ],
+      "workflow_ids": [
+        "progress"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "loom/rebuild.py"
+        ],
+        "functions": [
+          "pending"
+        ]
+      },
+      "extension_seam_id": "progress"
+    },
+    {
+      "id": "progress-2",
+      "task_type": "功能优化",
+      "capability_family": "替换状态推进",
+      "subject": "替换片段",
+      "state": "前台覆盖当前条带",
+      "invariant": "完成状态只由当前条带版本上的有效替换片段给出",
+      "observable": "现有入口改变「前台覆盖当前条带」条件下的操作能力，仍可核对「已完成条带在前台覆盖后重新列待补」",
+      "primary_mechanism": "lineage",
+      "source_anchors": [
+        "loom/rebuild.py"
+      ],
+      "workflow_ids": [
+        "progress"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "loom/rebuild.py"
+        ],
+        "functions": [
+          "pending"
+        ]
+      }
+    },
+    {
+      "id": "progress-3",
+      "task_type": "质量保障",
+      "capability_family": "替换状态推进",
+      "subject": "替换片段",
+      "state": "前台覆盖当前条带",
+      "invariant": "完成状态只由当前条带版本上的有效替换片段给出",
+      "observable": "通过独立预期证据区分「已完成条带在前台覆盖后重新列待补」与错误输出",
+      "primary_mechanism": "lineage",
+      "source_anchors": [
+        "loom/rebuild.py"
+      ],
+      "workflow_ids": [
+        "progress"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "loom/rebuild.py"
+        ],
+        "functions": [
+          "pending"
+        ]
+      }
+    },
+    {
+      "id": "progress-4",
+      "task_type": "技术讨论",
+      "capability_family": "替换状态推进",
+      "subject": "替换片段",
+      "state": "前台覆盖当前条带",
+      "invariant": "完成状态只由当前条带版本上的有效替换片段给出",
+      "observable": "以「完成状态只由当前条带版本上的有效替换片段给出」界定替换状态推进的替代方案适用边界",
+      "primary_mechanism": "lineage",
+      "source_anchors": [
+        "loom/rebuild.py"
+      ],
+      "workflow_ids": [
+        "progress"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "loom/rebuild.py"
+        ],
+        "functions": [
+          "pending"
+        ]
+      }
+    },
+    {
+      "id": "step-1",
+      "task_type": "功能开发",
+      "capability_family": "重建工作排序",
+      "subject": "重建预算",
+      "state": "遇到伙伴故障",
+      "invariant": "预算限制尝试数，阻塞保留前段能够证实的阶段成果",
+      "observable": "以「两条中前一条完成、后一条阻塞且之后可继续」作为新增重建工作排序的领域输入",
+      "primary_mechanism": "capacity",
+      "source_anchors": [
+        "loom/rebuild.py"
+      ],
+      "workflow_ids": [
+        "step"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "loom/rebuild.py"
+        ],
+        "functions": [
+          "step"
+        ]
+      },
+      "extension_seam_id": "step"
+    },
+    {
+      "id": "step-2",
+      "task_type": "功能优化",
+      "capability_family": "重建工作排序",
+      "subject": "重建预算",
+      "state": "遇到伙伴故障",
+      "invariant": "预算限制尝试数，阻塞保留前段能够证实的阶段成果",
+      "observable": "现有入口改变「遇到伙伴故障」条件下的操作能力，仍可核对「两条中前一条完成、后一条阻塞且之后可继续」",
+      "primary_mechanism": "capacity",
+      "source_anchors": [
+        "loom/rebuild.py"
+      ],
+      "workflow_ids": [
+        "step"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "loom/rebuild.py"
+        ],
+        "functions": [
+          "step"
+        ]
+      }
+    },
+    {
+      "id": "step-3",
+      "task_type": "质量保障",
+      "capability_family": "重建工作排序",
+      "subject": "重建预算",
+      "state": "遇到伙伴故障",
+      "invariant": "预算限制尝试数，阻塞保留前段能够证实的阶段成果",
+      "observable": "通过独立预期证据区分「两条中前一条完成、后一条阻塞且之后可继续」与错误输出",
+      "primary_mechanism": "capacity",
+      "source_anchors": [
+        "loom/rebuild.py"
+      ],
+      "workflow_ids": [
+        "step"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "loom/rebuild.py"
+        ],
+        "functions": [
+          "step"
+        ]
+      }
+    },
+    {
+      "id": "step-4",
+      "task_type": "技术讨论",
+      "capability_family": "重建工作排序",
+      "subject": "重建预算",
+      "state": "遇到伙伴故障",
+      "invariant": "预算限制尝试数，阻塞保留前段能够证实的阶段成果",
+      "observable": "以「预算限制尝试数，阻塞保留前段能够证实的阶段成果」界定重建工作排序的替代方案适用边界",
+      "primary_mechanism": "capacity",
+      "source_anchors": [
+        "loom/rebuild.py"
+      ],
+      "workflow_ids": [
+        "step"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "loom/rebuild.py"
+        ],
+        "functions": [
+          "step"
+        ]
+      }
+    },
+    {
+      "id": "activate-1",
+      "task_type": "功能开发",
+      "capability_family": "投用前结论和切换",
+      "subject": "替换盘",
+      "state": "要求当前成员完整",
+      "invariant": "投用前所有当前版本及伙伴状态要通过实测",
+      "observable": "以「伙伴离线时拒绝投用，恢复后前台可以直接读取」作为新增投用前结论和切换的领域输入",
+      "primary_mechanism": "policy_rules",
+      "source_anchors": [
+        "loom/rebuild.py"
+      ],
+      "workflow_ids": [
+        "activate"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "loom/rebuild.py"
+        ],
+        "functions": [
+          "activate"
+        ]
+      },
+      "extension_seam_id": "activate"
+    },
+    {
+      "id": "activate-2",
+      "task_type": "功能优化",
+      "capability_family": "投用前结论和切换",
+      "subject": "替换盘",
+      "state": "要求当前成员完整",
+      "invariant": "投用前所有当前版本及伙伴状态要通过实测",
+      "observable": "现有入口改变「要求当前成员完整」条件下的操作能力，仍可核对「伙伴离线时拒绝投用，恢复后前台可以直接读取」",
+      "primary_mechanism": "policy_rules",
+      "source_anchors": [
+        "loom/rebuild.py"
+      ],
+      "workflow_ids": [
+        "activate"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "loom/rebuild.py"
+        ],
+        "functions": [
+          "activate"
+        ]
+      }
+    },
+    {
+      "id": "activate-3",
+      "task_type": "质量保障",
+      "capability_family": "投用前结论和切换",
+      "subject": "替换盘",
+      "state": "要求当前成员完整",
+      "invariant": "投用前所有当前版本及伙伴状态要通过实测",
+      "observable": "通过独立预期证据区分「伙伴离线时拒绝投用，恢复后前台可以直接读取」与错误输出",
+      "primary_mechanism": "policy_rules",
+      "source_anchors": [
+        "loom/rebuild.py"
+      ],
+      "workflow_ids": [
+        "activate"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "loom/rebuild.py"
+        ],
+        "functions": [
+          "activate"
+        ]
+      }
+    },
+    {
+      "id": "activate-4",
+      "task_type": "技术讨论",
+      "capability_family": "投用前结论和切换",
+      "subject": "替换盘",
+      "state": "要求当前成员完整",
+      "invariant": "投用前所有当前版本及伙伴状态要通过实测",
+      "observable": "以「投用前所有当前版本及伙伴状态要通过实测」界定投用前结论和切换的替代方案适用边界",
+      "primary_mechanism": "policy_rules",
+      "source_anchors": [
+        "loom/rebuild.py"
+      ],
+      "workflow_ids": [
+        "activate"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "loom/rebuild.py"
+        ],
+        "functions": [
+          "activate"
+        ]
+      }
+    },
+    {
+      "id": "events-1",
+      "task_type": "功能开发",
+      "capability_family": "回执重新解释与追平",
+      "subject": "指令凭据",
+      "state": "多次提交与游标推进",
+      "invariant": "指令序号独立于目录修订；按游标返回已提交细节",
+      "observable": "以「分页和按号查询定位两个不同操作」作为新增回执重新解释与追平的领域输入",
+      "primary_mechanism": "versioning_audit",
+      "source_anchors": [
+        "loom/journal.py"
+      ],
+      "workflow_ids": [
+        "events"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "loom/journal.py"
+        ],
+        "functions": [
+          "since"
+        ]
+      },
+      "extension_seam_id": "events"
+    },
+    {
+      "id": "events-2",
+      "task_type": "功能优化",
+      "capability_family": "回执重新解释与追平",
+      "subject": "指令凭据",
+      "state": "多次提交与游标推进",
+      "invariant": "指令序号独立于目录修订；按游标返回已提交细节",
+      "observable": "现有入口改变「多次提交与游标推进」条件下的操作能力，仍可核对「分页和按号查询定位两个不同操作」",
+      "primary_mechanism": "versioning_audit",
+      "source_anchors": [
+        "loom/journal.py"
+      ],
+      "workflow_ids": [
+        "events"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "loom/journal.py"
+        ],
+        "functions": [
+          "since"
+        ]
+      }
+    },
+    {
+      "id": "events-3",
+      "task_type": "质量保障",
+      "capability_family": "回执重新解释与追平",
+      "subject": "指令凭据",
+      "state": "多次提交与游标推进",
+      "invariant": "指令序号独立于目录修订；按游标返回已提交细节",
+      "observable": "通过独立预期证据区分「分页和按号查询定位两个不同操作」与错误输出",
+      "primary_mechanism": "versioning_audit",
+      "source_anchors": [
+        "loom/journal.py"
+      ],
+      "workflow_ids": [
+        "events"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "loom/journal.py"
+        ],
+        "functions": [
+          "since"
+        ]
+      }
+    },
+    {
+      "id": "events-4",
+      "task_type": "技术讨论",
+      "capability_family": "回执重新解释与追平",
+      "subject": "指令凭据",
+      "state": "多次提交与游标推进",
+      "invariant": "指令序号独立于目录修订；按游标返回已提交细节",
+      "observable": "以「指令序号独立于目录修订；按游标返回已提交细节」界定回执重新解释与追平的替代方案适用边界",
+      "primary_mechanism": "versioning_audit",
+      "source_anchors": [
+        "loom/journal.py"
+      ],
+      "workflow_ids": [
+        "events"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "loom/journal.py"
+        ],
+        "functions": [
+          "since"
+        ]
+      }
+    },
+    {
+      "id": "inventory-1",
+      "task_type": "功能开发",
+      "capability_family": "介质枚举与回收判断",
+      "subject": "物理文件",
+      "state": "未识别与旧代次同时存在",
+      "invariant": "当前快照引用与已知版本证据区分物理占用类别",
+      "observable": "以「旧文件列历史，未提交版式文件列未识别」作为新增介质枚举与回收判断的领域输入",
+      "primary_mechanism": "lineage",
+      "source_anchors": [
+        "loom/inventory.py"
+      ],
+      "workflow_ids": [
+        "inventory"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "loom/inventory.py"
+        ],
+        "functions": [
+          "size_groups"
+        ]
+      },
+      "extension_seam_id": "inventory"
+    },
+    {
+      "id": "inventory-2",
+      "task_type": "功能优化",
+      "capability_family": "介质枚举与回收判断",
+      "subject": "物理文件",
+      "state": "未识别与旧代次同时存在",
+      "invariant": "当前快照引用与已知版本证据区分物理占用类别",
+      "observable": "现有入口改变「未识别与旧代次同时存在」条件下的操作能力，仍可核对「旧文件列历史，未提交版式文件列未识别」",
+      "primary_mechanism": "lineage",
+      "source_anchors": [
+        "loom/inventory.py"
+      ],
+      "workflow_ids": [
+        "inventory"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "loom/inventory.py"
+        ],
+        "functions": [
+          "size_groups"
+        ]
+      }
+    },
+    {
+      "id": "inventory-3",
+      "task_type": "质量保障",
+      "capability_family": "介质枚举与回收判断",
+      "subject": "物理文件",
+      "state": "未识别与旧代次同时存在",
+      "invariant": "当前快照引用与已知版本证据区分物理占用类别",
+      "observable": "通过独立预期证据区分「旧文件列历史，未提交版式文件列未识别」与错误输出",
+      "primary_mechanism": "lineage",
+      "source_anchors": [
+        "loom/inventory.py"
+      ],
+      "workflow_ids": [
+        "inventory"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "loom/inventory.py"
+        ],
+        "functions": [
+          "size_groups"
+        ]
+      }
+    },
+    {
+      "id": "inventory-4",
+      "task_type": "技术讨论",
+      "capability_family": "介质枚举与回收判断",
+      "subject": "物理文件",
+      "state": "未识别与旧代次同时存在",
+      "invariant": "当前快照引用与已知版本证据区分物理占用类别",
+      "observable": "以「当前快照引用与已知版本证据区分物理占用类别」界定介质枚举与回收判断的替代方案适用边界",
+      "primary_mechanism": "lineage",
+      "source_anchors": [
+        "loom/inventory.py"
+      ],
+      "workflow_ids": [
+        "inventory"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "loom/inventory.py"
+        ],
+        "functions": [
+          "size_groups"
+        ]
+      }
+    },
+    {
+      "id": "stripe-1",
+      "task_type": "功能开发",
+      "capability_family": "块分配和稀疏语义",
+      "subject": "条带探针",
+      "state": "实际零块与隐式零",
+      "invariant": "只有发布的条带有当前片段和校验证据",
+      "observable": "以「隐式条带写零后有非空版本和实际可检片段」作为新增块分配和稀疏语义的领域输入",
+      "primary_mechanism": "policy_rules",
+      "source_anchors": [
+        "loom/probe.py"
+      ],
+      "workflow_ids": [
+        "stripe"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "loom/probe.py"
+        ],
+        "functions": [
+          "inspect_stripe"
+        ]
+      },
+      "extension_seam_id": "stripe"
+    },
+    {
+      "id": "stripe-2",
+      "task_type": "功能优化",
+      "capability_family": "块分配和稀疏语义",
+      "subject": "条带探针",
+      "state": "实际零块与隐式零",
+      "invariant": "只有发布的条带有当前片段和校验证据",
+      "observable": "现有入口改变「实际零块与隐式零」条件下的操作能力，仍可核对「隐式条带写零后有非空版本和实际可检片段」",
+      "primary_mechanism": "policy_rules",
+      "source_anchors": [
+        "loom/probe.py"
+      ],
+      "workflow_ids": [
+        "stripe"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "loom/probe.py"
+        ],
+        "functions": [
+          "inspect_stripe"
+        ]
+      }
+    },
+    {
+      "id": "stripe-3",
+      "task_type": "质量保障",
+      "capability_family": "块分配和稀疏语义",
+      "subject": "条带探针",
+      "state": "实际零块与隐式零",
+      "invariant": "只有发布的条带有当前片段和校验证据",
+      "observable": "通过独立预期证据区分「隐式条带写零后有非空版本和实际可检片段」与错误输出",
+      "primary_mechanism": "policy_rules",
+      "source_anchors": [
+        "loom/probe.py"
+      ],
+      "workflow_ids": [
+        "stripe"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "loom/probe.py"
+        ],
+        "functions": [
+          "inspect_stripe"
+        ]
+      }
+    },
+    {
+      "id": "stripe-4",
+      "task_type": "技术讨论",
+      "capability_family": "块分配和稀疏语义",
+      "subject": "条带探针",
+      "state": "实际零块与隐式零",
+      "invariant": "只有发布的条带有当前片段和校验证据",
+      "observable": "以「只有发布的条带有当前片段和校验证据」界定块分配和稀疏语义的替代方案适用边界",
+      "primary_mechanism": "policy_rules",
+      "source_anchors": [
+        "loom/probe.py"
+      ],
+      "workflow_ids": [
+        "stripe"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "loom/probe.py"
+        ],
+        "functions": [
+          "inspect_stripe"
+        ]
+      }
+    },
+    {
+      "id": "restart-1",
+      "task_type": "功能开发",
+      "capability_family": "写发布和服务重启",
+      "subject": "一致性目录",
+      "state": "同修订同时写且重启",
+      "invariant": "提交竞争只能发布一个后继；重开读取持久版本与凭据",
+      "observable": "以「一个请求 200 另一个 409，重启可重现字节」作为新增写发布和服务重启的领域输入",
+      "primary_mechanism": "concurrency",
+      "source_anchors": [
+        "loom/catalog.py"
+      ],
+      "workflow_ids": [
+        "restart"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "loom/catalog.py"
+        ],
+        "functions": [
+          "transaction"
+        ]
+      },
+      "extension_seam_id": "restart"
+    },
+    {
+      "id": "restart-2",
+      "task_type": "功能优化",
+      "capability_family": "写发布和服务重启",
+      "subject": "一致性目录",
+      "state": "同修订同时写且重启",
+      "invariant": "提交竞争只能发布一个后继；重开读取持久版本与凭据",
+      "observable": "现有入口改变「同修订同时写且重启」条件下的操作能力，仍可核对「一个请求 200 另一个 409，重启可重现字节」",
+      "primary_mechanism": "concurrency",
+      "source_anchors": [
+        "loom/catalog.py"
+      ],
+      "workflow_ids": [
+        "restart"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "loom/catalog.py"
+        ],
+        "functions": [
+          "transaction"
+        ]
+      }
+    },
+    {
+      "id": "restart-3",
+      "task_type": "质量保障",
+      "capability_family": "写发布和服务重启",
+      "subject": "一致性目录",
+      "state": "同修订同时写且重启",
+      "invariant": "提交竞争只能发布一个后继；重开读取持久版本与凭据",
+      "observable": "通过独立预期证据区分「一个请求 200 另一个 409，重启可重现字节」与错误输出",
+      "primary_mechanism": "concurrency",
+      "source_anchors": [
+        "loom/catalog.py"
+      ],
+      "workflow_ids": [
+        "restart"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "loom/catalog.py"
+        ],
+        "functions": [
+          "transaction"
+        ]
+      }
+    },
+    {
+      "id": "restart-4",
+      "task_type": "技术讨论",
+      "capability_family": "写发布和服务重启",
+      "subject": "一致性目录",
+      "state": "同修订同时写且重启",
+      "invariant": "提交竞争只能发布一个后继；重开读取持久版本与凭据",
+      "observable": "以「提交竞争只能发布一个后继；重开读取持久版本与凭据」界定写发布和服务重启的替代方案适用边界",
+      "primary_mechanism": "concurrency",
+      "source_anchors": [
+        "loom/catalog.py"
+      ],
+      "workflow_ids": [
+        "restart"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "loom/catalog.py"
+        ],
+        "functions": [
+          "transaction"
+        ]
+      }
+    }
+  ]
+}

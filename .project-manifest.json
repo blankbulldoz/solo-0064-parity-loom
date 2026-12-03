@@ -1,0 +1,493 @@
+{
+  "name": "栅衡 Parity Loom",
+  "description": "面向存储值守人员的本地块阵列演练台。独立成员目录保存真实二进制片段，轮转异或校验保护逻辑块；目录事务发布新条带代次。用户审阅逻辑地址映射、单成员离线后的可读性、巡检证据和换盘重建进度。",
+  "project_shape": "fullstack",
+  "modules": [
+    {
+      "id": "transport",
+      "path": "loom/web.py",
+      "responsibility": "HTTP 边界",
+      "owned_facts": "回环服务路径和响应格式",
+      "consumers": "浏览器及命令调用方"
+    },
+    {
+      "id": "input",
+      "path": "loom/wire.py",
+      "responsibility": "参数与块载荷",
+      "owned_facts": "范围语法、请求大小和十六进制验证",
+      "consumers": "读写通路"
+    },
+    {
+      "id": "access",
+      "path": "loom/service.py",
+      "responsibility": "请求协调",
+      "owned_facts": "目录/介质配置与操作入口",
+      "consumers": "HTTP 与本机演示"
+    },
+    {
+      "id": "geometry",
+      "path": "loom/geometry.py",
+      "responsibility": "容量和界限",
+      "owned_facts": "阵列宽度、对齐单位和请求范围",
+      "consumers": "放置、读写、巡检"
+    },
+    {
+      "id": "placement",
+      "path": "loom/layout.py",
+      "responsibility": "逻辑到物理映射",
+      "owned_facts": "地址、条带和轮换校验角色",
+      "consumers": "读写与条带探针"
+    },
+    {
+      "id": "encoding",
+      "path": "loom/codec.py",
+      "responsibility": "编码与片段摘要",
+      "owned_facts": "异或结果和内容指纹",
+      "consumers": "读写、介质、探针和重建"
+    },
+    {
+      "id": "catalog",
+      "path": "loom/catalog.py",
+      "responsibility": "当前版本与拓扑目录",
+      "owned_facts": "快照、修订、成员状态和历史版本索引",
+      "consumers": "前台与维护通路"
+    },
+    {
+      "id": "journal",
+      "path": "loom/journal.py",
+      "responsibility": "指令凭据",
+      "owned_facts": "回执序号、关联目录修订和已提交细节",
+      "consumers": "维护人员与工作台"
+    },
+    {
+      "id": "durability",
+      "path": "loom/durability.py",
+      "responsibility": "落盘约束",
+      "owned_facts": "临时文件、fsync、替换与目录同步",
+      "consumers": "介质写入"
+    },
+    {
+      "id": "media",
+      "path": "loom/media.py",
+      "responsibility": "成员文件",
+      "owned_facts": "按代次组织的片段以及可读性",
+      "consumers": "解码、巡检、归位及重建"
+    },
+    {
+      "id": "decode",
+      "path": "loom/decode.py",
+      "responsibility": "证实读与恢复值",
+      "owned_facts": "目标片段，伙伴状态和重建可信度",
+      "consumers": "前台和盘修复"
+    },
+    {
+      "id": "reads",
+      "path": "loom/readpath.py",
+      "responsibility": "逻辑读取",
+      "owned_facts": "读快照和块来源",
+      "consumers": "前台操作者"
+    },
+    {
+      "id": "writes",
+      "path": "loom/writepath.py",
+      "responsibility": "原子逻辑更新",
+      "owned_facts": "整次请求要发布的各条带",
+      "consumers": "回执与当前目录"
+    },
+    {
+      "id": "topology",
+      "path": "loom/topology.py",
+      "responsibility": "成员状态迁移",
+      "owned_facts": "已核验的可服务性边界",
+      "consumers": "读写及重建"
+    },
+    {
+      "id": "probe",
+      "path": "loom/probe.py",
+      "responsibility": "物理条带诊断",
+      "owned_facts": "片段观察与异或关系",
+      "consumers": "单条带工作面、持久巡检"
+    },
+    {
+      "id": "reports",
+      "path": "loom/reports.py",
+      "responsibility": "持久历史证据",
+      "owned_facts": "报告捕获修订与范围",
+      "consumers": "浏览器和交接人员"
+    },
+    {
+      "id": "repair",
+      "path": "loom/repair.py",
+      "responsibility": "当前片段修复",
+      "owned_facts": "可证实的修复结论",
+      "consumers": "回执、前台及维护操作"
+    },
+    {
+      "id": "rebuild",
+      "path": "loom/rebuild.py",
+      "responsibility": "替换与投用",
+      "owned_facts": "替换代次及与当前条带有效版本对应的状态",
+      "consumers": "工作台、成员拓扑"
+    },
+    {
+      "id": "inventory",
+      "path": "loom/inventory.py",
+      "responsibility": "介质文件占用",
+      "owned_facts": "已知历史、未识别与活跃引用字节",
+      "consumers": "值班与用量决策"
+    }
+  ],
+  "workflows": [
+    {
+      "id": "orient",
+      "name": "阵列概况",
+      "entry": "GET /loom-api/orient",
+      "success": "几何和当前成员状态共同确定名义容量与降级模式",
+      "failure": "无合法几何拒绝启动",
+      "module_ids": [
+        "access",
+        "geometry",
+        "catalog",
+        "transport"
+      ],
+      "verification": "python3 -m examples.walk orient",
+      "steps": [
+        "GET /loom-api/orient",
+        "总逻辑容量固定，运营模式由实际在线数决定",
+        "从在线切到降级但保持同字节容量"
+      ]
+    },
+    {
+      "id": "map",
+      "name": "地址映射",
+      "entry": "GET /loom-api/map",
+      "success": "逻辑区间解析为条带、数据成员和轮转校验槽",
+      "failure": "区间越界拒绝",
+      "module_ids": [
+        "placement",
+        "geometry",
+        "catalog",
+        "access"
+      ],
+      "verification": "python3 -m examples.walk map",
+      "steps": [
+        "GET /loom-api/map",
+        "校验位置变化时逻辑块仍按唯一的成员序分配",
+        "逐条带的逻辑地址和校验槽可解释对应关系"
+      ]
+    },
+    {
+      "id": "write",
+      "name": "原子写入",
+      "entry": "POST /loom-api/write",
+      "success": "条带组装、写盘及目录提交共同发布一个写入版本",
+      "failure": "成员不足或版本过期时保留全部旧数据",
+      "module_ids": [
+        "writes",
+        "encoding",
+        "placement",
+        "durability",
+        "media",
+        "catalog",
+        "journal"
+      ],
+      "verification": "python3 -m examples.walk write",
+      "steps": [
+        "POST /loom-api/write",
+        "一笔写入的多条目录指针与回执一起发布",
+        "陈旧请求被拒绝且再次读出原字节"
+      ]
+    },
+    {
+      "id": "read",
+      "name": "逻辑读取",
+      "entry": "GET /loom-api/read",
+      "success": "验证目标块，必要时读取同条带幸存片段重建",
+      "failure": "可读数据仍能返回，目标无法证明时拒绝整次读取",
+      "module_ids": [
+        "reads",
+        "decode",
+        "placement",
+        "media",
+        "catalog"
+      ],
+      "verification": "python3 -m examples.walk read",
+      "steps": [
+        "GET /loom-api/read",
+        "读快照固定拓扑和条带，目标可读性逐块判断",
+        "离线和伙伴缺陷只影响失去可信字节的目标"
+      ]
+    },
+    {
+      "id": "offline",
+      "name": "隔离成员",
+      "entry": "POST /loom-api/offline",
+      "success": "隔离改变后续读写路径但保留原介质和代次",
+      "failure": "陈旧拓扑提交被拒绝",
+      "module_ids": [
+        "topology",
+        "catalog",
+        "journal",
+        "access"
+      ],
+      "verification": "python3 -m examples.walk offline",
+      "steps": [
+        "POST /loom-api/offline",
+        "切离后前台不从原介质读，原件保留",
+        "离线成员片段仍在本地而前台依校验读"
+      ]
+    },
+    {
+      "id": "reattach",
+      "name": "复验归位",
+      "entry": "POST /loom-api/reattach",
+      "success": "原代次的每个当前条带片段都可信才恢复在线",
+      "failure": "降级写期间遗漏的条带使原成员无法直接归位",
+      "module_ids": [
+        "topology",
+        "media",
+        "catalog",
+        "journal"
+      ],
+      "verification": "python3 -m examples.walk reattach",
+      "steps": [
+        "POST /loom-api/reattach",
+        "原代次持有每条当前片段才能恢复前台身份",
+        "曾降级覆盖的条带指出第一处缺件"
+      ]
+    },
+    {
+      "id": "scrub",
+      "name": "介质巡检",
+      "entry": "POST /loom-api/scrub",
+      "success": "全槽摘要和异或一致性定义当次条带风险",
+      "failure": "离线片段与损坏片段分别报告",
+      "module_ids": [
+        "reports",
+        "probe",
+        "encoding",
+        "media",
+        "catalog"
+      ],
+      "verification": "python3 -m examples.walk scrub",
+      "steps": [
+        "POST /loom-api/scrub",
+        "离线与内容损坏分别记录，异或证据区分可恢复性",
+        "报告列同时显示隔离和摘要失败"
+      ]
+    },
+    {
+      "id": "reports",
+      "name": "巡检取证",
+      "entry": "GET /loom-api/reports",
+      "success": "持久报告保留捕获版本与成员状态",
+      "failure": "不存在的报告拒绝，历史风险不跟随后来修复改写",
+      "module_ids": [
+        "reports",
+        "catalog",
+        "access",
+        "transport"
+      ],
+      "verification": "python3 -m examples.walk reports",
+      "steps": [
+        "GET /loom-api/reports",
+        "报告锁定捕获时的成员和版本，后续拓扑变化不能重解释",
+        "历史报告仍显示在线而当前探针显示降级"
+      ]
+    },
+    {
+      "id": "repair",
+      "name": "定点修复",
+      "entry": "POST /loom-api/repair",
+      "success": "仅单处可证明的坏片可原位恢复同代文件",
+      "failure": "多个未知片段不能安全修复",
+      "module_ids": [
+        "repair",
+        "decode",
+        "media",
+        "encoding",
+        "catalog",
+        "journal"
+      ],
+      "verification": "python3 -m examples.walk repair",
+      "steps": [
+        "POST /loom-api/repair",
+        "修复只能使用匹配目标摘要的校验恢复值",
+        "双损坏拒绝；恢复单坏片后重试保持无操作"
+      ]
+    },
+    {
+      "id": "begin",
+      "name": "建立替换代次",
+      "entry": "POST /loom-api/begin",
+      "success": "替代目录与旧代次分开，替换成员暂不服务前台读",
+      "failure": "在线成员或已有替换任务时拒绝",
+      "module_ids": [
+        "rebuild",
+        "topology",
+        "catalog",
+        "journal"
+      ],
+      "verification": "python3 -m examples.walk begin",
+      "steps": [
+        "POST /loom-api/begin",
+        "旧块保留，新代次在认证前不会入读通路",
+        "同槽位换代且尚未复制的版本文件缺失"
+      ]
+    },
+    {
+      "id": "progress",
+      "name": "替换进度",
+      "entry": "GET /loom-api/progress",
+      "success": "以当前 stripe token 和替换目录校验实际进度",
+      "failure": "降级覆盖可令已重建条带重新待处理",
+      "module_ids": [
+        "rebuild",
+        "media",
+        "catalog",
+        "access"
+      ],
+      "verification": "python3 -m examples.walk progress",
+      "steps": [
+        "GET /loom-api/progress",
+        "完成状态只由当前条带版本上的有效替换片段给出",
+        "已完成条带在前台覆盖后重新列待补"
+      ]
+    },
+    {
+      "id": "step",
+      "name": "分批重建",
+      "entry": "POST /loom-api/step",
+      "success": "按当前代次小批重建，断点写入替换目录",
+      "failure": "遇到不可恢复条带保留已完成进度和阻塞原因",
+      "module_ids": [
+        "rebuild",
+        "decode",
+        "media",
+        "catalog",
+        "journal"
+      ],
+      "verification": "python3 -m examples.walk step",
+      "steps": [
+        "POST /loom-api/step",
+        "预算限制尝试数，阻塞保留前段能够证实的阶段成果",
+        "两条中前一条完成、后一条阻塞且之后可继续"
+      ]
+    },
+    {
+      "id": "activate",
+      "name": "校验并投用",
+      "entry": "POST /loom-api/activate",
+      "success": "拓扑切换前再次核对替换盘与幸存盘的完整有效性",
+      "failure": "有待处理范围或同时失去另一成员时禁止投用",
+      "module_ids": [
+        "rebuild",
+        "topology",
+        "media",
+        "catalog",
+        "journal"
+      ],
+      "verification": "python3 -m examples.walk activate",
+      "steps": [
+        "POST /loom-api/activate",
+        "投用前所有当前版本及伙伴状态要通过实测",
+        "伙伴离线时拒绝投用，恢复后前台可以直接读取"
+      ]
+    },
+    {
+      "id": "events",
+      "name": "指令历史",
+      "entry": "GET /loom-api/events",
+      "success": "操作回执记录持久序号与对应目录修订",
+      "failure": "非法游标或不存在的回执拒绝",
+      "module_ids": [
+        "journal",
+        "catalog",
+        "access",
+        "transport"
+      ],
+      "verification": "python3 -m examples.walk events",
+      "steps": [
+        "GET /loom-api/events",
+        "指令序号独立于目录修订；按游标返回已提交细节",
+        "分页和按号查询定位两个不同操作"
+      ]
+    },
+    {
+      "id": "inventory",
+      "name": "成员占用",
+      "entry": "GET /loom-api/inventory",
+      "success": "区分活跃、历史和未识别的实际落盘字节",
+      "failure": "离线成员目录仍可在本机清查，其清单不授予读资格",
+      "module_ids": [
+        "inventory",
+        "catalog",
+        "media",
+        "access"
+      ],
+      "verification": "python3 -m examples.walk inventory",
+      "steps": [
+        "GET /loom-api/inventory",
+        "当前快照引用与已知版本证据区分物理占用类别",
+        "旧文件列历史，未提交版式文件列未识别"
+      ]
+    },
+    {
+      "id": "stripe",
+      "name": "条带探针",
+      "entry": "GET /loom-api/stripe",
+      "success": "按一个条带检查物理片段、当前目录代次和校验位置",
+      "failure": "未写入条带显示隐式零且无内容文件",
+      "module_ids": [
+        "probe",
+        "placement",
+        "media",
+        "catalog",
+        "encoding"
+      ],
+      "verification": "python3 -m examples.walk stripe",
+      "steps": [
+        "GET /loom-api/stripe",
+        "只有发布的条带有当前片段和校验证据",
+        "隐式条带写零后有非空版本和实际可检片段"
+      ]
+    },
+    {
+      "id": "restart",
+      "name": "并发与重启",
+      "entry": "POST /loom-api/write",
+      "success": "同修订竞争后重启保留唯一胜者及回执",
+      "failure": "过期竞争写被拒绝",
+      "module_ids": [
+        "writes",
+        "catalog",
+        "journal",
+        "media",
+        "durability"
+      ],
+      "verification": "python3 -m examples.walk restart",
+      "steps": [
+        "POST /loom-api/write",
+        "提交竞争只能发布一个后继；重开读取持久版本与凭据",
+        "一个请求 200 另一个 409，重启可重现字节"
+      ]
+    }
+  ],
+  "complexity": {
+    "mechanisms": [
+      "capacity",
+      "policy_rules",
+      "batch_transaction",
+      "snapshot_consistency",
+      "state_machine",
+      "authorization",
+      "error_propagation",
+      "export_freeze",
+      "recovery_rollback",
+      "resource_lifecycle",
+      "lineage",
+      "versioning_audit",
+      "concurrency"
+    ]
+  }
+}

@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light">
+  <title>栅衡 · 校验条带工作台</title>
+  <link rel="stylesheet" href="/assets/base.css">
+  <link rel="stylesheet" href="/assets/workbench.css">
+  <script type="module" src="/assets/workbench.js"></script>
+</head>
+<body>
+<header class="masthead">
+  <div class="shell head-inner">
+    <div class="brand"><span class="symbol" aria-hidden="true"><i></i><i></i><i></i><i></i></span><div><b>栅衡</b><span>校验条带工作台</span></div></div>
+    <div class="connection"><span id="mode" class="tag">连接中</span><span id="revision" class="mono"></span><button type="button" id="refresh" class="quiet">刷新</button></div>
+  </div>
+</header>
+<main class="shell">
+  <section class="intro" aria-labelledby="work-title">
+    <div><h1 id="work-title">阵列工作面</h1><p>定位逻辑块、检查介质片段并重建替换成员。</p></div>
+    <dl class="metrics" id="metrics"></dl>
+  </section>
+  <div class="notice" id="notice" role="status" aria-live="polite" hidden></div>
+  <div class="board">
+    <section class="panel matrix-panel" aria-labelledby="map-title">
+      <header class="panel-title"><div><h2 id="map-title">条带映射</h2><p id="map-range"></p></div><div class="pager"><button id="previous" type="button" aria-label="上一组条带">←</button><button id="next" type="button" aria-label="下一组条带">→</button></div></header>
+      <div class="scroll-table"><table id="map"><caption class="sr-only">条带和成员槽位映射</caption><thead></thead><tbody></tbody></table></div>
+      <footer class="legend"><span><i class="swatch data"></i>数据块</span><span><i class="swatch parity"></i>校验块</span><span><i class="swatch implicit"></i>隐式零</span></footer>
+    </section>
+    <section class="panel probe-panel" aria-labelledby="probe-title">
+      <header class="panel-title"><div><h2 id="probe-title">条带探针</h2><p id="probe-revision"></p></div><span id="probe-state" class="tag"></span></header>
+      <div class="probe-body"><div class="identity" id="probe-id"></div><ul class="fragments" id="fragments"></ul></div>
+      <form id="repair-form" class="inline-form" hidden>
+        <label>修复成员 <select name="member"></select></label><button class="primary" type="submit">重建片段</button>
+      </form>
+    </section>
+  </div>
+  <div class="board secondary">
+    <section class="panel" aria-labelledby="access-title">
+      <header class="panel-title"><div><h2 id="access-title">逻辑块读写</h2><p id="byte-width"></p></div></header>
+      <div class="interior">
+        <form id="read-form" class="inputs"><label>起始地址 <input name="start" type="number" value="0" min="0" required></label><label>块数 <input name="count" type="number" value="3" min="1" max="96" required></label><button class="primary" type="submit">读取</button></form>
+        <div id="read-result" class="scroll-table" aria-live="polite"></div>
+        <details class="action-drawer"><summary>写入连续逻辑块</summary><form id="write-form" class="write-form">
+          <label>起始地址 <input name="start" type="number" value="0" min="0" required></label>
+          <label>每行一个十六进制块<textarea name="blocks" rows="3" spellcheck="false" required></textarea></label>
+          <button class="primary" type="submit">提交写入</button>
+        </form></details>
+      </div>
+    </section>
+    <section class="panel" aria-labelledby="member-title">
+      <header class="panel-title"><div><h2 id="member-title">成员维护</h2><p>隔离、复验归位与替换介质</p></div></header>
+      <div class="interior"><ul id="members" class="members"></ul><div id="rebuild" hidden>
+        <p id="rebuild-text"></p><progress id="rebuild-progress" aria-label="重建进度"></progress>
+        <form class="inputs" id="step-form"><label>本次尝试条带数 <input name="budget" type="number" min="1" max="128" value="3" required></label><button class="primary" type="submit">继续重建</button><button id="activate" type="button">校验并投用</button></form>
+      </div></div>
+    </section>
+  </div>
+  <div class="board secondary">
+    <section class="panel" aria-labelledby="report-title">
+      <header class="panel-title"><div><h2 id="report-title">巡检报告</h2><p>按条带范围捕获当时的介质状态。</p></div></header>
+      <div class="interior"><form id="scrub-form" class="inputs"><label>起始条带 <input name="first" value="0" min="0" type="number" required></label><label>条带数 <input name="count" value="4" min="1" type="number" required></label><button type="submit" class="primary">巡检</button></form>
+      <label class="report-select">历史报告 <select id="report-select"><option value="">选择报告</option></select></label><div id="report" class="scroll-table" aria-live="polite"></div></div>
+    </section>
+    <section class="panel" aria-labelledby="evidence-title">
+      <header class="panel-title"><div><h2 id="evidence-title">介质与回执</h2><p>当前引用、已知历史和未识别文件的实际字节。</p></div></header>
+      <div class="interior"><div id="inventory" class="scroll-table"></div>
+      <details class="action-drawer"><summary>指令回执</summary><div id="events" class="events"></div><div class="inputs"><button id="event-next" type="button">更新回执</button></div></details></div>
+    </section>
+  </div>
+</main>
+</body>
+</html>

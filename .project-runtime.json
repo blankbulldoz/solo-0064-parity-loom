@@ -1,0 +1,83 @@
+{
+  "language": "Python + HTML/CSS/JavaScript",
+  "project_shape": "fullstack",
+  "source_extensions": [
+    ".py",
+    ".html",
+    ".js",
+    ".css"
+  ],
+  "build_command": "python3 -m compileall -q loom examples",
+  "run_command": "python3 -m loom --demo",
+  "testing": "deferred",
+  "workflow_checks": [
+    {
+      "workflow_id": "orient",
+      "command": "python3 -m examples.walk orient"
+    },
+    {
+      "workflow_id": "map",
+      "command": "python3 -m examples.walk map"
+    },
+    {
+      "workflow_id": "write",
+      "command": "python3 -m examples.walk write"
+    },
+    {
+      "workflow_id": "read",
+      "command": "python3 -m examples.walk read"
+    },
+    {
+      "workflow_id": "offline",
+      "command": "python3 -m examples.walk offline"
+    },
+    {
+      "workflow_id": "reattach",
+      "command": "python3 -m examples.walk reattach"
+    },
+    {
+      "workflow_id": "scrub",
+      "command": "python3 -m examples.walk scrub"
+    },
+    {
+      "workflow_id": "reports",
+      "command": "python3 -m examples.walk reports"
+    },
+    {
+      "workflow_id": "repair",
+      "command": "python3 -m examples.walk repair"
+    },
+    {
+      "workflow_id": "begin",
+      "command": "python3 -m examples.walk begin"
+    },
+    {
+      "workflow_id": "progress",
+      "command": "python3 -m examples.walk progress"
+    },
+    {
+      "workflow_id": "step",
+      "command": "python3 -m examples.walk step"
+    },
+    {
+      "workflow_id": "activate",
+      "command": "python3 -m examples.walk activate"
+    },
+    {
+      "workflow_id": "events",
+      "command": "python3 -m examples.walk events"
+    },
+    {
+      "workflow_id": "inventory",
+      "command": "python3 -m examples.walk inventory"
+    },
+    {
+      "workflow_id": "stripe",
+      "command": "python3 -m examples.walk stripe"
+    },
+    {
+      "workflow_id": "restart",
+      "command": "python3 -m examples.walk restart"
+    }
+  ]
+}
