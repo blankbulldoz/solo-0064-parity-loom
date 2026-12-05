@@ -98,3 +98,6 @@ class View:
         self.db.execute('INSERT INTO generations VALUES (?, ?)', (stripe.index, stripe.token))
         self.db.execute('INSERT OR REPLACE INTO stripes VALUES (?, ?, ?, ?)',
                         (stripe.index, stripe.token, stripe.revision, json.dumps(stripe.digests)))
+
+    def withdraw(self, index):
+        self.db.execute('DELETE FROM stripes WHERE stripe = ?', (index,))

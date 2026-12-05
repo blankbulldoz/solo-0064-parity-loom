@@ -51,6 +51,8 @@ async function refresh() {
   readCount.max = Math.min(96,state.blocks);
   if (Number(readCount.value) > Number(readCount.max)) readCount.value = readCount.max;
   for (const id of ['read-form','write-form']) by(id).elements.start.max = state.blocks - 1;
+  by('release-form').elements.start.max = state.blocks - 1;
+  by('release-form').elements.count.max = Math.min(96,state.blocks);
   by('scrub-form').elements.first.max = state.geometry.stripes - 1;
   by('scrub-form').elements.count.max = state.geometry.stripes;
   if (Number(by('scrub-form').elements.count.value) > state.geometry.stripes) by('scrub-form').elements.count.value = state.geometry.stripes;
@@ -70,6 +72,15 @@ async function mutate(route, parameters, control) {
     const result = await call(route,{...parameters,expected:overview.revision});
     if (result.detail?.blocked) {
       alertUser(`条带 ${result.detail.blocked.stripe} 暂无法重建。此前已完成 ${result.detail.completed.length} 条。`, true);
+    } else if (route === 'release') {
+      const detail = result.detail;
+      const summary = detail.stripes.map(entry => {
+        const kind = {rewritten:'边缘保留',implicit:'整条隐式零',empty:'原为空'}[entry.mode];
+        return `条带 ${entry.stripe} ${kind}`;
+      });
+      alertUser(detail.changed
+        ? `释放完成 · 修订 ${result.revision} · ${summary.join('、')}`
+        : `该范围没有已发布内容，未改变目录 · 修订 ${result.revision}`);
     } else {
       const text = route === 'offline' ? '已隔离' : label(route);
       alertUser(result.changed === false ? '当前片段已经有效。' : `${text}完成 · 修订 ${result.revision}`);
@@ -151,6 +162,7 @@ submit('read-form', async fields => {
   }
 });
 submit('write-form', (fields, control) => mutate('write',{start:Number(fields.start),blocks:fields.blocks.trim().split(/\s+/)},control));
+submit('release-form', (fields, control) => mutate('release',{start:Number(fields.start),count:Number(fields.count)},control));
 submit('repair-form', (fields, control) => mutate('repair',{member:Number(fields.member),stripe:selected},control));
 submit('step-form', (fields, control) => mutate('step',{budget:Number(fields.budget)},control));
 submit('scrub-form', async (fields, control) => {

@@ -59,3 +59,10 @@ def write_payload(body, geometry):
     if any(not isinstance(entry, str) or len(entry) != size or not _HEX.fullmatch(entry) for entry in entries):
         raise invalid(f'每个块须恰好包含 {size} 个十六进制字符')
     return start, [bytes.fromhex(entry) for entry in entries], body_int(body, 'expected', optional=True)
+
+
+def release_payload(body, geometry):
+    start = body_int(body, 'start')
+    count = body_int(body, 'count')
+    geometry.span(start, count)
+    return start, count, body_int(body, 'expected', optional=True)

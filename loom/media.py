@@ -1,5 +1,5 @@
 from .codec import digest
-from .durability import publish_file
+from .durability import publish_file, sync_directory
 from .records import Observation
 
 
@@ -33,3 +33,17 @@ class Media:
 
     def store(self, member, stripe, payload):
         publish_file(self.path(member, stripe), payload)
+
+    def discard(self, member, stripe):
+        """Remove a fragment that the catalog no longer references.
+
+        Works for any member state. A missing file is already the desired
+        result; after a committed release it cannot come back as current
+        because the catalog no longer names this generation.
+        """
+        path = self.path(member, stripe)
+        try:
+            path.unlink()
+        except FileNotFoundError:
+            return
+        sync_directory(path.parent)

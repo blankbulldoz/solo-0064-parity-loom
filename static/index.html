@@ -47,6 +47,11 @@
           <label>每行一个十六进制块<textarea name="blocks" rows="3" spellcheck="false" required></textarea></label>
           <button class="primary" type="submit">提交写入</button>
         </form></details>
+        <details class="action-drawer"><summary>按逻辑块范围释放</summary><form id="release-form" class="inputs">
+          <label>起始地址 <input name="start" type="number" value="0" min="0" required></label>
+          <label>块数 <input name="count" type="number" value="1" min="1" max="96" required></label>
+          <button type="submit">提交释放</button>
+        </form><p>整条带释放后回到隐式零；边缘条带保留未释放块的字节。后来写入零仍是显式分配。</p></details>
       </div>
     </section>
     <section class="panel" aria-labelledby="member-title">

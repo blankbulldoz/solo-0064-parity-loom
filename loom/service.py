@@ -8,6 +8,7 @@ from .layout import locate
 from .media import Media
 from .probe import inspect_stripe
 from .readpath import read_blocks
+from .release import release_blocks
 from .repair import restore
 from .writepath import write_blocks
 
@@ -44,6 +45,9 @@ class Array:
 
     def write(self, start, blocks, expected):
         return write_blocks(self.catalog, self.media, start, blocks, expected)
+
+    def release(self, start, count, expected):
+        return release_blocks(self.catalog, self.media, start, count, expected)
 
     def change(self, action, *, member=None, stripe=None, budget=None, expected=None):
         with self.catalog.transaction(write=True) as view:

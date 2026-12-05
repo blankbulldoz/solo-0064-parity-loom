@@ -1,5 +1,5 @@
 from .errors import missing
-from .wire import body_int, query_int, write_payload
+from .wire import body_int, query_int, release_payload, write_payload
 
 
 API = '/loom-api/'
@@ -31,6 +31,8 @@ def get(array, route, query):
 def post(array, route, body):
     if route == 'write':
         return array.write(*write_payload(body, array.geometry))
+    if route == 'release':
+        return array.release(*release_payload(body, array.geometry))
     if route == 'scrub':
         return array.scrub(body_int(body, 'first'), body_int(body, 'count'))
     if route in ('offline', 'reattach', 'repair', 'begin', 'step', 'activate'):

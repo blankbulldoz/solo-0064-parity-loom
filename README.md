@@ -29,6 +29,7 @@ python3 -m loom --root /tmp/loom-five --create 5 20 32 --port 8725
 | GET | `stripe?index=0` | 单条带片段状态及摘要 |
 | GET | `read?start=0&count=3` | 每块十六进制、读取来源、条带版本 |
 | POST | `write`，`start`、`blocks`（每项固定长度的十六进制） | 一笔原子写入的回执 |
+| POST | `release`，`start`、`count` | 按逻辑块范围释放，整条带回到隐式零 |
 | POST | `offline`、`reattach`、`begin`，`member` | 隔离、归位或开始替换 |
 | POST | `scrub`，`first`、`count` | 按范围持久记录巡检证据 |
 | GET | `reports` 或 `reports?id=1` | 最新 30 条巡检摘要，或按编号取报告 |
@@ -41,6 +42,8 @@ python3 -m loom --root /tmp/loom-five --create 5 20 32 --port 8725
 
 阵列限定 3–6 成员、1–512 条带、8–1024 字节块，单次读写最多 96 块。成员目录位于 `member-media/member-NN/epoch-NNNNNN`。每次逻辑写入会生成新条带版本并保留先前文件。以 `loom.sqlite3` 的当前目录为准；报告和回执分别使用各自的序号。服务面向可信本机操作者，默认仅监听回环地址。
 
+`release` 允许按半开逻辑块范围回收：整条带全部释放后目录撤销该条带的当前版本，读取回到隐式零；边缘条带只释放范围内的数据槽，其余块按旧代次字节重新编码，因此保留原值和可重建性。释放后目录不再引用旧代次片段，这些文件随即删除，`inventory` 只计入边缘条带的新当前片段。释放范围若全部落在尚未发布的条带，返回 `status: empty` 且不推进修订；后来对已释放区间显式写入零仍是正常分配。当边缘条带保留的块已无法直接读取或由校验重建时，整笔释放以 `release_incomplete` 失败并且不带任何目录提交或回执。成功与未生效的释放都各有 `release` 回执，重开服务后可据 `status` 区分。
+
 ## 生产入口演练
 
 ```sh
@@ -48,4 +51,4 @@ python3 -m compileall -q loom examples
 python3 -m examples.walk all
 ```
 
-`examples.walk` 使用临时介质目录和实际 HTTP 服务。不接触 `.loom-local`。可将 `all` 改为 `read`、`reattach`、`scrub`、`progress`、`step`、`activate`、`restart` 等名字。`restart` 检查两个持同一修订的并发写入只会成功一个，并核对重新打开后的字节与回执。独立自动化测试套件延期。
+`examples.walk` 使用临时介质目录和实际 HTTP 服务。不接触 `.loom-local`。可将 `all` 改为 `read`、`release`、`reattach`、`scrub`、`progress`、`step`、`activate`、`restart` 等名字。`release` 先写入跨条带的块，隔离一名成员，再用同一笔释放覆盖部分已写条带、完整已写条带和原有空洞，随后核对普通读取、条带探针、目录用量、显式写零、整条忽略损坏旧片段、边缘缺信失败及重开后的回执状态。`restart` 检查两个持同一修订的并发写入只会成功一个，并核对重新打开后的字节与回执。独立自动化测试套件延期。

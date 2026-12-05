@@ -95,6 +95,13 @@
       "consumers": "回执与当前目录"
     },
     {
+      "id": "release",
+      "path": "loom/release.py",
+      "responsibility": "按逻辑块范围的稀疏释放",
+      "owned_facts": "释放计划、边缘条带重编码与整条带撤指",
+      "consumers": "回执、读取、探针和用量"
+    },
+    {
       "id": "topology",
       "path": "loom/topology.py",
       "responsibility": "成员状态迁移",
@@ -196,6 +203,31 @@
         "POST /loom-api/write",
         "一笔写入的多条目录指针与回执一起发布",
         "陈旧请求被拒绝且再次读出原字节"
+      ]
+    },
+    {
+      "id": "release",
+      "name": "范围释放",
+      "entry": "POST /loom-api/release",
+      "success": "一笔释放跨条带生效：边缘保留未释放字节，整条带回到隐式零",
+      "failure": "边缘保留块无可信来源时整笔拒绝，无提交无回执",
+      "module_ids": [
+        "release",
+        "writes",
+        "encoding",
+        "placement",
+        "decode",
+        "durability",
+        "media",
+        "catalog",
+        "journal"
+      ],
+      "verification": "python3 -m examples.walk release",
+      "steps": [
+        "POST /loom-api/release",
+        "同一笔释放覆盖边缘条带、整条带与原有空洞",
+        "一名成员离线时普通读取、探针和用量仍可核对",
+        "后来对已释放区间写零仍发布显式版本；重开后据回执区分生效与未生效"
       ]
     },
     {
@@ -475,19 +507,20 @@
   ],
   "complexity": {
     "mechanisms": [
-      "capacity",
-      "policy_rules",
-      "batch_transaction",
-      "snapshot_consistency",
-      "state_machine",
       "authorization",
+      "batch_transaction",
+      "capacity",
+      "concurrency",
       "error_propagation",
       "export_freeze",
+      "lineage",
+      "policy_rules",
       "recovery_rollback",
       "resource_lifecycle",
-      "lineage",
-      "versioning_audit",
-      "concurrency"
+      "snapshot_consistency",
+      "sparse_release",
+      "state_machine",
+      "versioning_audit"
     ]
   }
 }

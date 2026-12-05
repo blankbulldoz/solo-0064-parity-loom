@@ -46,6 +46,7 @@ export function showEvents(items) {
     row.append(el('span', `#${record.seq} ${label(record.kind)}`), el('small', `修订 ${record.revision}`));
     if ('member' in record.detail) row.append(el('small', `成员 ${record.detail.member}`));
     if ('start' in record.detail) row.append(el('small', `起始 ${record.detail.start} · ${record.detail.count} 块`));
+    if ('status' in record.detail) row.append(el('small', record.detail.status === 'applied' ? '已生效' : '未变更'));
     by('events').prepend(row);
   }
 }

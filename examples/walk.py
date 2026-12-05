@@ -240,6 +240,99 @@ def stripe(s):
     return [empty['state'],data['state']]
 
 
+def release(s):
+    root = s.array.catalog.path.parent
+    counts = {}
+    with station(root, Geometry(4, 6, 8)) as s:
+        s.write(0, *range(1, 10))
+        s.write(12, *range(13, 19))
+        assert s.send('release', dict(start=0, count=0), 400)['error'] == 'invalid_input'
+        assert s.send('release', dict(start=0, count=97), 400)['error'] == 'invalid_input'
+        s.lane('offline', 1)
+        stale = s.send('release', dict(start=1, count=16, expected=1), 409, 'stale_revision')
+        assert stale['details']['current'] == 3
+        receipt = s.send('release', dict(start=1, count=16, expected=3))
+        detail = receipt['detail']
+        assert detail['status'] == 'applied' and detail['changed']
+        modes = {entry['stripe']: entry['mode'] for entry in detail['stripes']}
+        assert modes == {0: 'rewritten', 1: 'implicit', 2: 'implicit',
+                         3: 'empty', 4: 'implicit', 5: 'rewritten'}, modes
+
+        blocks = s.data(0, 18)
+        assert blocks[0]['hex'] == '01' * 8 and blocks[0]['source'] == 'reconstructed'
+        assert blocks[1]['hex'] == blocks[2]['hex'] == '00' * 8
+        assert [item['source'] for item in blocks[1:15]] == ['direct', 'direct'] + ['implicit'] * 12
+        assert blocks[15]['hex'] == '00' * 8 and blocks[17]['hex'] == '12' * 8
+        assert blocks[17]['source'] == 'direct'
+
+        assert s.send('stripe?index=1')['state'] == 'implicit'
+        assert s.send('stripe?index=3')['state'] == 'implicit'
+        edge = s.send('stripe?index=0')
+        assert edge['state'] == 'recoverable' and edge['invalid'] == [1]
+        assert edge['version'] == detail['stripes'][0]['version'] != detail['stripes'][0]['previous']
+
+        lanes = s.send('inventory')['members']
+        assert lanes[1]['bytes'] == {'current': 0, 'retained': 0, 'unrecognized': 0}
+        assert lanes[1]['missing_current'] == 2
+        for slot in (0, 2, 3):
+            assert lanes[slot]['bytes']['current'] == 16 and lanes[slot]['missing_current'] == 0
+        counts['released_bytes'] = lanes[0]['bytes']['current']
+
+        s.write(3, 0, 0, 0)
+        explicit = s.send('stripe?index=1')
+        assert explicit['state'] != 'implicit' and explicit['version']
+        zero = s.data(3, 3)
+        assert [item['hex'] for item in zero] == ['00' * 8] * 3
+        assert [item['source'] for item in zero] == ['direct'] * 3
+        counts['explicit_bytes'] = s.send('inventory')['members'][0]['bytes']['current']
+
+        noop = s.send('release', dict(start=9, count=3))
+        assert noop['detail']['status'] == 'empty' and noop['detail']['changed'] is False
+        receipts = [receipt['seq'], noop['seq']]
+        persisted = s.data(0, 18)
+        zero_persisted = s.data(3, 3)
+
+    with station(root) as s:
+        assert s.data(0, 18) == persisted and s.data(3, 3) == zero_persisted
+        applied = s.send(f'events?seq={receipts[0]}')
+        unchanged = s.send(f'events?seq={receipts[1]}')
+        assert applied['kind'] == unchanged['kind'] == 'release'
+        assert applied['detail']['status'] == 'applied' and applied['detail']['release'] == detail['release']
+        assert unchanged['detail']['status'] == 'empty' and unchanged['detail']['release'] != detail['release']
+        assert s.send('stripe?index=3')['state'] == 'implicit'
+
+        forfeited = [s.file(1, 1), s.file(1, 2)]
+        for path in forfeited:
+            path.write_bytes(b'!')
+        full = s.send('release', dict(start=3, count=3))
+        assert full['detail']['status'] == 'applied'
+        assert s.send('stripe?index=1')['state'] == 'implicit'
+        assert not any(path.exists() for path in forfeited)
+
+        s.lane('offline', 2)
+        assert s.send('release', dict(start=0, count=1), 409, 'release_unavailable')['details'] == {}
+        s.lane('reattach', 2)
+        s.lane('offline', 0)
+        s.lane('offline', 3)
+        assert s.send('release', dict(start=0, count=1), 409, 'release_unavailable')
+        s.lane('reattach', 0)
+        s.lane('reattach', 3)
+
+        s.write(6, 0, 0, 0)
+        kept = s.send('stripe?index=2')
+        revision = s.send('orient')['revision']
+        receipt_count = len(s.send('events')['items'])
+        s.file(0, 0).write_bytes(b'!')
+        refused = s.send('release', dict(start=1, count=9), 409, 'release_incomplete')
+        assert refused['details']['stripe'] == 0
+        assert refused['details']['cause']['code'] == 'unrecoverable'
+        assert s.send('orient')['revision'] == revision
+        assert s.send('stripe?index=2')['version'] == kept['version']
+        assert len(s.send('events')['items']) == receipt_count
+        counts['failed_stripe'] = refused['details']['stripe']
+    return counts
+
+
 def restart(root):
     with station(root, Geometry(4, 6, 8)) as s:
         s.write(2, 57, 97)
@@ -261,9 +354,10 @@ def restart(root):
     return states
 
 
-WALKS = dict(orient=orient, map=mapping, write=write, read=read, offline=offline, reattach=reattach,
-             scrub=scrub, reports=reports, repair=repair, begin=begin, progress=progress, step=step,
-             activate=activate, events=events, inventory=inventory, stripe=stripe)
+WALKS = dict(orient=orient, map=mapping, write=write, read=read, release=release, offline=offline,
+             reattach=reattach, scrub=scrub, reports=reports, repair=repair, begin=begin,
+             progress=progress, step=step, activate=activate, events=events, inventory=inventory,
+             stripe=stripe)
 
 
 def main():
