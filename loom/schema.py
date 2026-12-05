@@ -23,6 +23,10 @@ CREATE TABLE IF NOT EXISTS generations (
   token TEXT NOT NULL,
   PRIMARY KEY(stripe, token)
 );
+CREATE TABLE IF NOT EXISTS block_conditions (
+  lba INTEGER PRIMARY KEY,
+  token TEXT NOT NULL
+);
 CREATE TABLE IF NOT EXISTS receipts (
   seq INTEGER PRIMARY KEY,
   revision INTEGER NOT NULL,

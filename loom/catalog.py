@@ -17,6 +17,9 @@ class Catalog:
             with self.connection() as db:
                 db.execute('PRAGMA journal_mode=WAL')
                 db.executescript(SCHEMA)
+        else:
+            with self.connection() as db:
+                db.executescript(SCHEMA)
         with self.transaction(write=geometry is not None) as view:
             row = view.db.execute('SELECT * FROM header WHERE id = 1').fetchone()
             if row is None:
@@ -98,3 +101,15 @@ class View:
         self.db.execute('INSERT INTO generations VALUES (?, ?)', (stripe.index, stripe.token))
         self.db.execute('INSERT OR REPLACE INTO stripes VALUES (?, ?, ?, ?)',
                         (stripe.index, stripe.token, stripe.revision, json.dumps(stripe.digests)))
+
+    def block_conditions(self, addresses):
+        addresses = list(addresses)
+        if not addresses:
+            return {}
+        marks = ','.join('?' for _ in addresses)
+        current = dict(self.db.execute(
+            f'SELECT lba, token FROM block_conditions WHERE lba IN ({marks})', addresses))
+        return {lba: current.get(lba) for lba in addresses}
+
+    def publish_conditions(self, tokens):
+        self.db.executemany('INSERT OR REPLACE INTO block_conditions VALUES (?, ?)', tokens.items())

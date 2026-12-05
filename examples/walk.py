@@ -43,6 +43,14 @@ class Station:
         blocks = [f'{byte:02x}' * 8 for byte in values]
         return self.send('write', dict(start=start, blocks=blocks, expected=expected))
 
+    def condition(self, start, count):
+        return {block['lba']: block['condition'] for block in self.data(start, count)}
+
+    def conditional_write(self, start, values, conditions, status=200, error=None):
+        body = dict(start=start, blocks=[f'{byte:02x}' * 8 for byte in values],
+                    conditions={str(lba): token for lba, token in conditions.items()})
+        return self.send('write', body, status, error)
+
     def data(self, start, count):
         return self.send(f'read?start={start}&count={count}')['blocks']
 
@@ -261,20 +269,98 @@ def restart(root):
     return states
 
 
+def condwrite(s):
+    # 从未写过的块条件为 null，可用 null 条件完成首次条件提交（覆盖跨条带：lba 0..3）
+    assert s.condition(0, 4) == {0: None, 1: None, 2: None, 3: None}
+    first = s.conditional_write(0, [10, 20, 30, 40], s.condition(0, 4))
+    fresh = s.condition(0, 4)
+    assert all(token is not None and len(token) == 32 for token in fresh.values())
+    assert set(first['detail']['conditions']) == {'0', '1', '2', '3'}
+    assert first['detail']['conditions'] == {str(lba): token for lba, token in fresh.items()}
+
+    # 同一条带的不相交块，两名操作者各自持原条件，都应成功
+    snapshot = s.condition(0, 3)
+    s.conditional_write(0, [11], {0: snapshot[0]})
+    s.conditional_write(1, [22], {1: snapshot[1]})
+    assert [block['hex'] for block in s.data(0, 3)] == [f'{byte:02x}' * 8 for byte in (11, 22, 30)]
+
+    # 同一目标块：陈旧条件被拒，冲突详情给出当前条件，足以只重读相关地址
+    stale = s.conditional_write(0, [12], {0: snapshot[0]}, status=409, error='block_conflict')
+    conflict = stale['details']['conflicts']
+    assert conflict == [dict(lba=0, expected=snapshot[0], current=s.condition(0, 1)[0])]
+
+    # A -> B -> A：字节回到原值，令牌仍变化，旧条件依旧冲突
+    a_token = s.condition(1, 1)[1]
+    s.conditional_write(1, [99], {1: a_token})
+    s.conditional_write(1, [22], s.condition(1, 1))
+    assert s.data(1, 1)[0]['hex'] == '16' * 8
+    bounced = s.conditional_write(1, [77], {1: a_token}, status=409, error='block_conflict')
+    assert bounced['details']['conflicts'][0]['lba'] == 1
+
+    # 一笔跨条带提交，一块过期则整笔不生效，其余块保持原字节
+    before = s.condition(0, 4)
+    body = dict(start=0, blocks=[f'{byte:02x}' * 8 for byte in (1, 2, 3, 4)],
+                conditions={str(lba): token for lba, token in before.items()})
+    body['conditions']['3'] = None
+    refused = s.send('write', body, 409, 'block_conflict')
+    assert [entry['lba'] for entry in refused['details']['conflicts']] == [3]
+    assert s.condition(0, 4) == before
+    assert [block['hex'] for block in s.data(0, 4)] == [f'{byte:02x}' * 8 for byte in (11, 22, 30, 40)]
+
+    # 条件提交的缺件与越界请求按非法输入处理
+    malformed = s.send('write', dict(start=0, blocks=['05' * 8], conditions={'9': None}),
+                       status=400, error='invalid_input')
+    incomplete = s.send('write', dict(start=0, blocks=['05' * 8, '06' * 8], conditions={'0': None}),
+                        status=400, error='invalid_input')
+
+    # 旧客户端整阵列修订守卫继续工作，且条件与修订可同时使用
+    revision = s.send('orient')['revision']
+    s.write(2, 128)
+    s.send('write', dict(start=2, blocks=['07' * 8], expected=revision), 409, 'stale_revision')
+    current = s.condition(2, 1)
+    both = s.send('write', dict(start=2, blocks=['07' * 8], expected=s.send('orient')['revision'],
+                                conditions={'2': current[2]}))
+    return [first['revision'], conflict, refused['details'], both['revision']]
+
+
+def condrestart(root):
+    with station(root, Geometry(4, 6, 8)) as s:
+        s.write(0, 5, 6, 7)
+        held = s.condition(0, 3)
+        # 隔离成员 1、换盘并完整重建投用；重建只复制物理片段，不改块条件
+        s.lane('offline', 1)
+        s.lane('begin', 1)
+        assert s.send('step', dict(budget=8))['detail']['remaining'] == []
+        s.send('activate', {})
+        # 换盘后用读之前拿到的原条件仍可提交，且字节与重建结果一致
+        receipt = s.conditional_write(0, [8], {0: held[0]})
+        assert s.data(0, 3)[0]['hex'] == '08' * 8 and s.data(0, 3)[1]['hex'] == '06' * 8
+        after = s.condition(0, 1)
+    with station(root) as s:
+        # 进程重启后条件令牌持久，旧条件仍能识别冲突
+        assert s.condition(0, 1) == after
+        s.conditional_write(0, [9], {0: held[0]}, status=409, error='block_conflict')
+        restarted = s.conditional_write(0, [9], s.condition(0, 1))
+    return [receipt['revision'], restarted['revision']]
+
+
 WALKS = dict(orient=orient, map=mapping, write=write, read=read, offline=offline, reattach=reattach,
              scrub=scrub, reports=reports, repair=repair, begin=begin, progress=progress, step=step,
-             activate=activate, events=events, inventory=inventory, stripe=stripe)
+             activate=activate, events=events, inventory=inventory, stripe=stripe, condwrite=condwrite)
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('workflow', nargs='?', default='all', choices=['all', 'restart', *WALKS])
+    parser.add_argument('workflow', nargs='?', default='all',
+                        choices=['all', 'restart', 'condrestart', *WALKS])
     name = parser.parse_args().workflow
-    for selected in [*WALKS, 'restart'] if name == 'all' else [name]:
+    restart_workflows = {'restart': restart, 'condrestart': condrestart}
+    order = [*WALKS, 'restart', 'condrestart'] if name == 'all' else [name]
+    for selected in order:
         with TemporaryDirectory(prefix='loom-walk-') as directory:
             root = Path(directory)
-            if selected == 'restart':
-                observation = restart(root)
+            if selected in restart_workflows:
+                observation = restart_workflows[selected](root)
             else:
                 with station(root, Geometry(4, 6, 8)) as live:
                     observation = WALKS[selected](live)

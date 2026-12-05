@@ -45,6 +45,7 @@
         <details class="action-drawer"><summary>写入连续逻辑块</summary><form id="write-form" class="write-form">
           <label>起始地址 <input name="start" type="number" value="0" min="0" required></label>
           <label>每行一个十六进制块<textarea name="blocks" rows="3" spellcheck="false" required></textarea></label>
+          <label class="check-line"><input name="conditional" type="checkbox"> 按读取条件提交（仅各目标块均未被他改时生效）</label>
           <button class="primary" type="submit">提交写入</button>
         </form></details>
       </div>

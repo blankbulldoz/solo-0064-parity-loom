@@ -63,6 +63,8 @@ ul.fragments,ul.members { padding:0; margin:0; list-style:none; }
 .inputs input,.write-form input { width:106px; }
 .write-form { padding:10px 0 0; display:grid; gap:9px; justify-items:start; }
 .write-form label:has(textarea) { width:100%; }
+.check-line { display:flex !important; grid-template:none; align-items:center; gap:6px; max-width:100%; }
+.check-line input { width:auto; }
 textarea { resize:vertical; font-family:var(--mono); }
 .action-drawer { margin-top:12px; border-top:1px solid var(--line); padding-top:10px; }
 summary { font-weight:650; cursor:pointer; }

@@ -42,8 +42,8 @@ class Array:
     def read(self, start, count):
         return read_blocks(self.catalog, self.media, start, count)
 
-    def write(self, start, blocks, expected):
-        return write_blocks(self.catalog, self.media, start, blocks, expected)
+    def write(self, start, blocks, expected, conditions=None):
+        return write_blocks(self.catalog, self.media, start, blocks, expected, conditions)
 
     def change(self, action, *, member=None, stripe=None, budget=None, expected=None):
         with self.catalog.transaction(write=True) as view:

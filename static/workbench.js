@@ -12,6 +12,7 @@ let frame = 0;
 let reading = 0;
 let reportRequest = 0;
 let writing = false;
+let lastRead = null;
 
 function alertUser(message, error = false) {
   const notice = by('notice');
@@ -21,6 +22,13 @@ function alertUser(message, error = false) {
 }
 
 function sayError(error) {
+  if (error.code === 'block_conflict' && error.details?.conflicts?.length) {
+    const lbas = error.details.conflicts.map(item => item.lba);
+    const first = Math.min(...lbas);
+    const count = Math.max(...lbas) - first + 1;
+    alertUser(`${error.message}（冲突地址：${lbas.join('、')}；可重读 start=${first}&count=${count} 后重试）`, true);
+    return;
+  }
   const details = error.details || {};
   const place = [details.stripe === undefined ? '' : `条带 ${details.stripe}`,
     details.member === undefined ? '' : `成员 ${details.member}`, details.state ? label(details.state) : ''].filter(Boolean);
@@ -141,16 +149,50 @@ submit('read-form', async fields => {
   try {
     const result = await call(`read?start=${Number(fields.start)}&count=${Number(fields.count)}`);
     if (request !== reading) return;
+    lastRead = result;
     const heading = el('p', `读取修订 ${result.revision}`);
-    by('read-result').replaceChildren(heading,table(['地址','来源','十六进制'], result.blocks.map(block =>
-      [block.lba,label(block.source),el('span',block.hex,'mono byte-cell')])));
+    by('read-result').replaceChildren(heading,table(['地址','来源','十六进制','条件'], result.blocks.map(block =>
+      [block.lba,label(block.source),el('span',block.hex,'mono byte-cell'),el('span',block.condition ?? 'null','mono byte-cell')])));
   } catch (error) {
     if (request !== reading) return;
     by('read-result').replaceChildren();
     throw error;
   }
 });
-submit('write-form', (fields, control) => mutate('write',{start:Number(fields.start),blocks:fields.blocks.trim().split(/\s+/)},control));
+submit('write-form', (fields, control) => {
+  const start = Number(fields.start);
+  const blocks = fields.blocks.trim().split(/\s+/);
+  if (!fields.conditional.checked) {
+    return mutate('write', {start, blocks}, control);
+  }
+  const target = new Set(blocks.map((_, offset) => start + offset));
+  const snapshot = lastRead?.blocks ?? [];
+  const covered = snapshot.filter(block => target.has(block.lba));
+  if (covered.length !== target.size) {
+    alertUser('条件提交前，请先完整读取本次写入覆盖的地址。', true);
+    return;
+  }
+  const conditions = Object.fromEntries(covered.map(block => [String(block.lba), block.condition]));
+  return conditionalWrite(start, blocks, conditions, control);
+});
+
+async function conditionalWrite(start, blocks, conditions, control) {
+  if (!overview || writing) return;
+  writing = true;
+  control.disabled = true;
+  try {
+    const result = await call('write', {start, blocks, conditions});
+    alertUser(`条件提交完成 · 修订 ${result.revision}`);
+    await refresh();
+    await events();
+  } catch (error) {
+    sayError(error);
+    if (error.code === 'block_conflict') refresh().catch(sayError);
+  } finally {
+    writing = false;
+    control.disabled = false;
+  }
+}
 submit('repair-form', (fields, control) => mutate('repair',{member:Number(fields.member),stripe:selected},control));
 submit('step-form', (fields, control) => mutate('step',{budget:Number(fields.budget)},control));
 submit('scrub-form', async (fields, control) => {
