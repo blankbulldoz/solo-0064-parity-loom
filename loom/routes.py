@@ -1,5 +1,5 @@
 from .errors import missing
-from .wire import body_int, query_int, write_payload
+from .wire import body_int, body_ints, query_int, write_payload
 
 
 API = '/loom-api/'
@@ -17,6 +17,8 @@ def get(array, route, query):
         return array.probe(number('index'))
     if route == 'reports':
         return array.reports(number('id', low=1) if 'id' in query else None)
+    if route == 'sweep':
+        return array.sweep(number('id', low=1) if 'id' in query else None)
     if route == 'progress':
         return array.progress()
     if route == 'events':
@@ -33,6 +35,11 @@ def post(array, route, body):
         return array.write(*write_payload(body, array.geometry))
     if route == 'scrub':
         return array.scrub(body_int(body, 'first'), body_int(body, 'count'))
+    if route == 'sweep':
+        return array.sweep_create(body_int(body, 'first'), body_int(body, 'count'), body_int(body, 'limit'))
+    if route == 'sweep-batch':
+        return array.sweep_batch(body_int(body, 'sweep'), body_ints(body, 'focus', optional=True),
+                                 body_int(body, 'budget', optional=True))
     if route in ('offline', 'reattach', 'repair', 'begin', 'step', 'activate'):
         args = {key: body_int(body, key) for key in {
             'offline': ('member',), 'reattach': ('member',), 'repair': ('member', 'stripe'),

@@ -61,7 +61,12 @@
     <section class="panel" aria-labelledby="report-title">
       <header class="panel-title"><div><h2 id="report-title">巡检报告</h2><p>按条带范围捕获当时的介质状态。</p></div></header>
       <div class="interior"><form id="scrub-form" class="inputs"><label>起始条带 <input name="first" value="0" min="0" type="number" required></label><label>条带数 <input name="count" value="4" min="1" type="number" required></label><button type="submit" class="primary">巡检</button></form>
-      <label class="report-select">历史报告 <select id="report-select"><option value="">选择报告</option></select></label><div id="report" class="scroll-table" aria-live="polite"></div></div>
+      <label class="report-select">历史报告 <select id="report-select"><option value="">选择报告</option></select></label><div id="report" class="scroll-table" aria-live="polite"></div>
+      <details class="action-drawer"><summary>分批巡检任务</summary>
+        <form id="sweep-form" class="inputs"><label>起始条带 <input name="first" value="0" min="0" type="number" required></label><label>条带数 <input name="count" value="6" min="1" type="number" required></label><label>每批上限 <input name="limit" value="2" min="1" type="number" required></label><button type="submit" class="primary">创建任务</button></form>
+        <form id="sweep-batch-form" class="inputs"><label>任务 <select name="sweep" id="sweep-select"></select></label><label>重验条带 <input name="focus" placeholder="如 0,2（可空）"></label><label>本批预算 <input name="budget" type="number" min="1" placeholder="默认每批上限"></label><button type="submit" class="primary">执行一批</button></form>
+        <div id="sweep-report" class="scroll-table" aria-live="polite"></div>
+      </details></div>
     </section>
     <section class="panel" aria-labelledby="evidence-title">
       <header class="panel-title"><div><h2 id="evidence-title">介质与回执</h2><p>当前引用、已知历史和未识别文件的实际字节。</p></div></header>

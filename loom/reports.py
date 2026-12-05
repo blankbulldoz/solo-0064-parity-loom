@@ -6,12 +6,15 @@ from .errors import missing
 from .probe import inspect_stripe
 
 
-def capture(view, geometry, media, indexes):
+def capture(view, geometry, media, indexes, sweep=None):
+    indexes = list(indexes)
     members = view.members()
     revision = view.revision()
     stripes = [inspect_stripe(geometry, media, members, index, view.stripe(index)) for index in indexes]
-    evidence = dict(first=indexes.start, count=len(indexes), members=[asdict(member) for member in members],
+    evidence = dict(first=min(indexes), count=len(indexes), members=[asdict(member) for member in members],
                     summary=dict(Counter(stripe['state'] for stripe in stripes)), stripes=stripes)
+    if sweep is not None:
+        evidence['sweep'] = sweep
     row = view.db.execute('INSERT INTO reports (revision, evidence) VALUES (?, ?)',
                           (revision, json.dumps(evidence, ensure_ascii=False)))
     return dict(id=row.lastrowid, revision=revision, **evidence)
@@ -22,8 +25,11 @@ def list_reports(view):
     items = []
     for row in rows:
         evidence = json.loads(row['evidence'])
-        items.append(dict(id=row['id'], revision=row['revision'], first=evidence['first'],
-                          count=evidence['count'], summary=evidence['summary']))
+        item = dict(id=row['id'], revision=row['revision'], first=evidence['first'],
+                    count=evidence['count'], summary=evidence['summary'])
+        if 'sweep' in evidence:
+            item.update(sweep=evidence['sweep']['id'], batch=evidence['sweep']['batch'])
+        items.append(item)
     return items
 
 

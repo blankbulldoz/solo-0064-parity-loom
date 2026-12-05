@@ -35,9 +35,25 @@ export function showInventory(result) {
 }
 
 export function showReport(report) {
-  const summary = el('p', `报告 ${report.id} · 修订 ${report.revision} · ${report.members.map(member => `成员 ${member.slot} ${label(member.state)}`).join('、')}`);
+  const origin = report.sweep ? ` · 任务 ${report.sweep.id} 批次 ${report.sweep.batch}` : '';
+  const summary = el('p', `报告 ${report.id}${origin} · 修订 ${report.revision} · ${report.members.map(member => `成员 ${member.slot} ${label(member.state)}`).join('、')}`);
   const rows = report.stripes.map(stripe => [stripe.stripe,tag(stripe.state),stripe.invalid.length ? stripe.invalid.join('、') : '—']);
   by('report').replaceChildren(summary, table(['条带','检查结论','不可用成员'], rows));
+}
+
+export function showSweep(result) {
+  const range = `条带 ${result.first}–${result.first + result.count - 1}`;
+  const head = el('p', `任务 ${result.sweep} · ${range} · 每批上限 ${result.limit} · 已执行 ${result.batches} 批 · 当前修订 ${result.revision}`);
+  const state = el('p', result.done ? '范围已全覆盖，可按预算指定条带重验。' : `还欠 ${result.pending.length} 条首次观察：${result.pending.join('、')}`);
+  const rows = result.stripes.map(entry => {
+    if (entry.class === 'pending') return [entry.stripe,tag('pending'),'—','—','—','—'];
+    const obs = entry.observation;
+    const causes = entry.causes ? entry.causes.map(label).join('、') : '—';
+    const fresh = entry.class === 'current' ? (entry.reverified ? '本轮已复验' : '本轮未复验') : '—';
+    return [entry.stripe,tag(entry.class),label(obs.state),causes,fresh,`报告 ${obs.report} · 批次 ${obs.batch} · 修订 ${obs.revision}`];
+  });
+  by('sweep-report').replaceChildren(head, state,
+    table(['条带','证据时效','检查结论','失效原因','介质复验','证据出处'], rows));
 }
 
 export function showEvents(items) {

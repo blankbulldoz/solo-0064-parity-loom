@@ -1,7 +1,7 @@
 import {call, values} from './api.js';
 import {by, el, label, setTag, table} from './dom.js';
 import {showMap, showProbe} from './matrix.js';
-import {showEvents, showInventory, showMembers, showProgress, showReport} from './maintenance.js';
+import {showEvents, showInventory, showMembers, showProgress, showReport, showSweep} from './maintenance.js';
 
 const PAGE = 7;
 let overview;
@@ -31,8 +31,9 @@ async function refresh() {
   const request = ++frame;
   const state = await call('orient');
   const count = Math.min(PAGE,state.geometry.stripes - first);
-  const [mapping, probe, inventory, reports, progress] = await Promise.all([
+  const [mapping, probe, inventory, reports, progress, sweeps] = await Promise.all([
     call(`map?first=${first}&count=${count}`), call(`stripe?index=${selected}`), call('inventory'), call('reports'),
+    call('sweep'),
     state.members.some(member => member.state === 'rebuilding') ? call('progress').catch(error => {
       if (error.code !== 'no_replacement') throw error;
       return null;
@@ -51,15 +52,19 @@ async function refresh() {
   readCount.max = Math.min(96,state.blocks);
   if (Number(readCount.value) > Number(readCount.max)) readCount.value = readCount.max;
   for (const id of ['read-form','write-form']) by(id).elements.start.max = state.blocks - 1;
-  by('scrub-form').elements.first.max = state.geometry.stripes - 1;
-  by('scrub-form').elements.count.max = state.geometry.stripes;
-  if (Number(by('scrub-form').elements.count.value) > state.geometry.stripes) by('scrub-form').elements.count.value = state.geometry.stripes;
+  for (const id of ['scrub-form','sweep-form']) {
+    by(id).elements.first.max = state.geometry.stripes - 1;
+    by(id).elements.count.max = state.geometry.stripes;
+    if (Number(by(id).elements.count.value) > state.geometry.stripes) by(id).elements.count.value = state.geometry.stripes;
+  }
+  by('sweep-form').elements.limit.max = state.geometry.stripes;
   showMap(mapping,state,selected,index => { selected = index; refresh().catch(sayError); });
   showProbe(probe,state);
   showMembers(state,mutate);
   showInventory(inventory);
   showProgress(progress);
   fillReports(reports);
+  fillSweeps(sweeps);
 }
 
 async function mutate(route, parameters, control) {
@@ -98,11 +103,32 @@ function submit(id, action) {
 
 function fillReports(reports, identity = by('report-select').value) {
   const options = reports.map(report => {
-    const item = el('option', `报告 ${report.id} · 修订 ${report.revision}`); item.value = report.id; return item;
+    const origin = report.sweep ? ` · 任务 ${report.sweep} 批次 ${report.batch}` : '';
+    const item = el('option', `报告 ${report.id}${origin} · 修订 ${report.revision}`); item.value = report.id; return item;
   });
   const placeholder = el('option','选择报告'); placeholder.value = '';
   by('report-select').replaceChildren(placeholder,...options);
   by('report-select').value = identity;
+}
+
+function fillSweeps(sweeps, identity = by('sweep-select').value) {
+  const options = sweeps.map(task => {
+    const state = task.done ? '已覆盖' : `欠 ${task.count - task.observed} 条`;
+    const item = el('option', `任务 ${task.sweep} · 条带 ${task.first}–${task.first + task.count - 1} · ${state}`);
+    item.value = task.sweep;
+    return item;
+  });
+  by('sweep-select').replaceChildren(...options);
+  if (identity) by('sweep-select').value = identity;
+  const current = by('sweep-select').value;
+  if (current) loadSweep(current).catch(sayError);
+  else by('sweep-report').replaceChildren();
+}
+
+async function loadSweep(identity) {
+  if (!identity) { by('sweep-report').replaceChildren(); return; }
+  const result = await call(`sweep?id=${identity}`);
+  showSweep(result);
 }
 
 async function events() {
@@ -164,4 +190,29 @@ submit('scrub-form', async (fields, control) => {
     showReport(result);
   } finally { control.disabled = false; }
 });
+submit('sweep-form', async (fields, control) => {
+  control.disabled = true;
+  try {
+    const result = await call('sweep',{first:Number(fields.first),count:Number(fields.count),limit:Number(fields.limit)});
+    alertUser(`巡检任务 ${result.detail.sweep} 已创建 · 每批最多 ${result.detail.limit} 条，进度跨重启保留`);
+    await refresh();
+    by('sweep-select').value = String(result.detail.sweep);
+    await loadSweep(by('sweep-select').value);
+  } finally { control.disabled = false; }
+});
+submit('sweep-batch-form', async (fields, control) => {
+  if (!fields.sweep) { alertUser('请先创建并选择巡检任务', true); return; }
+  control.disabled = true;
+  try {
+    const body = {sweep:Number(fields.sweep)};
+    const focus = fields.focus.trim();
+    if (focus) body.focus = focus.split(/[\s,]+/).map(Number);
+    if (fields.budget) body.budget = Number(fields.budget);
+    const result = await call('sweep-batch',body);
+    const state = result.detail.done ? '任务范围已覆盖' : `还欠 ${result.detail.pending} 条首次观察`;
+    alertUser(`批次 ${result.detail.batch} 观察条带 ${result.detail.observed.join('、')} · ${state}`);
+    await refresh();
+  } finally { control.disabled = false; }
+});
+by('sweep-select').addEventListener('change', event => loadSweep(event.currentTarget.value).catch(sayError));
 refresh().then(events).catch(sayError);

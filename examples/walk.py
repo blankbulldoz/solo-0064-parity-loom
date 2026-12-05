@@ -261,20 +261,69 @@ def restart(root):
     return states
 
 
+def sweep(root):
+    with station(root, Geometry(4, 6, 8)) as s:
+        s.write(0, *range(1, 19))
+        s.send('sweep', dict(first=0, count=6, limit=7), 400, 'invalid_input')
+        task = s.send('sweep', dict(first=0, count=6, limit=3))['detail']['sweep']
+        first = s.send('sweep-batch', dict(sweep=task))['detail']
+        assert first['observed'] == [0, 1, 2] and not first['done'] and first['pending'] == 3
+    with station(root) as s:
+        again = s.send('sweep-batch', dict(sweep=task, focus=[1, 1], budget=1))['detail']
+        assert again['observed'] == [1] and again['batch'] == 2
+        s.send('sweep-batch', dict(sweep=task, focus=[0], budget=4), 400, 'invalid_input')
+        s.write(6, 40, 41, 42)
+        s.file(4, 2).write_bytes(b'!')
+        assert s.send('repair', dict(stripe=4, member=2))['detail']['changed']
+        s.lane('offline', 1)
+        third = s.send('sweep-batch', dict(sweep=task))['detail']
+        assert third['observed'] == [3, 4, 5] and third['done']
+        merged = s.send(f'sweep?id={task}')
+        assert merged['done'] and merged['batches'] == 3 and merged['pending'] == []
+        view = {entry['stripe']: entry for entry in merged['stripes']}
+        assert view[0]['class'] == 'historical' and view[0]['causes'] == ['topology']
+        assert view[1]['class'] == 'historical' and view[1]['causes'] == ['topology']
+        assert view[2]['class'] == 'historical' and view[2]['causes'] == ['catalog', 'topology']
+        assert all(view[i]['class'] == 'current' and view[i]['reverified'] for i in (3, 4, 5))
+        assert view[4]['observation']['state'] == 'recoverable'
+        assert merged['summary'] == dict(current=3, historical=3, pending=0, reverified=3)
+        recheck = s.send('sweep-batch', dict(sweep=task, focus=[0], budget=1))['detail']
+        assert recheck['observed'] == [0] and recheck['done']
+        final = s.send(f'sweep?id={task}')
+        view = {entry['stripe']: entry for entry in final['stripes']}
+        assert view[0]['class'] == 'current' and view[0]['reverified']
+        assert view[1]['class'] == 'historical' and view[2]['causes'] == ['catalog', 'topology']
+        assert all(view[i]['class'] == 'current' and not view[i]['reverified'] for i in (3, 4, 5))
+        assert final['summary'] == dict(current=4, historical=2, pending=0, reverified=1)
+        origin = view[1]['observation']['report']
+        frozen = s.send(f'reports?id={origin}')
+        assert frozen['sweep']['id'] == task and frozen['members'][1]['state'] == 'online'
+        solo = s.send('scrub', dict(first=0, count=1))
+        assert s.send(f"reports?id={solo['id']}")['stripes'][0]['state'] == 'recoverable'
+        listed = s.send('sweep')
+        assert listed[0]['sweep'] == task and listed[0]['done'] and listed[0]['batches'] == 4
+        s.send('sweep-batch', dict(sweep=task), 409, 'sweep_complete')
+        s.send('sweep-batch', dict(sweep=task, focus=[9]), 400, 'invalid_input')
+        s.send('sweep-batch', dict(sweep=99), 404, 'not_found')
+        s.send('sweep?id=99', status=404, error='not_found')
+    return [task, third['observed'], final['summary']]
+
+
 WALKS = dict(orient=orient, map=mapping, write=write, read=read, offline=offline, reattach=reattach,
              scrub=scrub, reports=reports, repair=repair, begin=begin, progress=progress, step=step,
              activate=activate, events=events, inventory=inventory, stripe=stripe)
+ROOTED = dict(restart=restart, sweep=sweep)
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('workflow', nargs='?', default='all', choices=['all', 'restart', *WALKS])
+    parser.add_argument('workflow', nargs='?', default='all', choices=['all', *WALKS, *ROOTED])
     name = parser.parse_args().workflow
-    for selected in [*WALKS, 'restart'] if name == 'all' else [name]:
+    for selected in [*WALKS, *ROOTED] if name == 'all' else [name]:
         with TemporaryDirectory(prefix='loom-walk-') as directory:
             root = Path(directory)
-            if selected == 'restart':
-                observation = restart(root)
+            if selected in ROOTED:
+                observation = ROOTED[selected](root)
             else:
                 with station(root, Geometry(4, 6, 8)) as live:
                     observation = WALKS[selected](live)

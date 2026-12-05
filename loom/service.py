@@ -1,6 +1,6 @@
 from dataclasses import asdict
 
-from . import inventory, journal, rebuild, reports, topology
+from . import inventory, journal, rebuild, reports, sweep, topology
 from .catalog import Catalog
 from .durability import ensure_directory
 from .geometry import integer
@@ -76,6 +76,19 @@ class Array:
         indexes = self.geometry.bounds(first, count)
         with self.catalog.transaction(write=True) as view:
             return reports.capture(view, self.geometry, self.media, indexes)
+
+    def sweep_create(self, first, count, limit):
+        indexes = self.geometry.bounds(first, count)
+        with self.catalog.transaction(write=True) as view:
+            return sweep.create(view, indexes, limit)
+
+    def sweep_batch(self, identity, focus, budget):
+        with self.catalog.transaction(write=True) as view:
+            return sweep.run_batch(view, self.geometry, self.media, identity, focus, budget)
+
+    def sweep(self, identity=None):
+        with self.catalog.transaction() as view:
+            return sweep.listing(view) if identity is None else sweep.merged(view, identity)
 
     def reports(self, identity=None):
         with self.catalog.transaction() as view:

@@ -13,10 +13,9 @@ class Catalog:
         self.path = path
         if not path.is_file() and geometry is None:
             raise missing('没有阵列目录，请先指定几何创建')
-        if geometry is not None:
-            with self.connection() as db:
-                db.execute('PRAGMA journal_mode=WAL')
-                db.executescript(SCHEMA)
+        with self.connection() as db:
+            db.execute('PRAGMA journal_mode=WAL')
+            db.executescript(SCHEMA)
         with self.transaction(write=geometry is not None) as view:
             row = view.db.execute('SELECT * FROM header WHERE id = 1').fetchone()
             if row is None:

@@ -34,4 +34,18 @@ CREATE TABLE IF NOT EXISTS reports (
   revision INTEGER NOT NULL,
   evidence TEXT NOT NULL
 );
+CREATE TABLE IF NOT EXISTS sweeps (
+  id INTEGER PRIMARY KEY,
+  first INTEGER NOT NULL,
+  count INTEGER NOT NULL,
+  batch_limit INTEGER NOT NULL,
+  created_revision INTEGER NOT NULL
+);
+CREATE TABLE IF NOT EXISTS sweep_marks (
+  sweep INTEGER NOT NULL,
+  stripe INTEGER NOT NULL,
+  batch INTEGER NOT NULL,
+  report INTEGER NOT NULL,
+  PRIMARY KEY (sweep, stripe)
+);
 '''

@@ -12,14 +12,15 @@ export const labels = {
   sound:'校验通过', recoverable:'可重建', unavailable:'无法重建', equation_mismatch:'校验方程异常',
   valid:'有效', implicit:'隐式零', missing:'文件缺失', bad_length:'长度异常', bad_digest:'摘要异常', io_error:'读取失败',
   direct:'直接读取', reconstructed:'重建读取', write:'写入', reattach:'复验归位', repair:'定点修复',
-  begin:'建立替换代次', step:'处理重建', activate:'校验投用',
+  begin:'建立替换代次', step:'处理重建', activate:'校验投用', sweep:'创建巡检任务', sweep_batch:'巡检批次',
+  current:'可用于当前判断', historical:'仅历史捕获', pending:'待补观察', catalog:'目录变化', topology:'拓扑变化',
 };
 
 export const label = value => labels[value] || value;
 
 function tone(value) {
-  if (['healthy','online','sound','valid'].includes(value)) return 'good';
-  if (['degraded','offline','rebuilding','recoverable','reconstructed'].includes(value)) return 'warn';
+  if (['healthy','online','sound','valid','current'].includes(value)) return 'good';
+  if (['degraded','offline','rebuilding','recoverable','reconstructed','historical','pending'].includes(value)) return 'warn';
   if (['limited','unavailable','equation_mismatch','missing','bad_length','bad_digest','io_error'].includes(value)) return 'bad';
   return '';
 }

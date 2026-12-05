@@ -40,6 +40,10 @@
       "command": "python3 -m examples.walk scrub"
     },
     {
+      "workflow_id": "sweep",
+      "command": "python3 -m examples.walk sweep"
+    },
+    {
       "workflow_id": "reports",
       "command": "python3 -m examples.walk reports"
     },

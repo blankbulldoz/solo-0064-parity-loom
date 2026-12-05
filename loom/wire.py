@@ -49,6 +49,17 @@ def body_int(body, name, *, optional=False):
     return integer(value, 0, MAX_NUMBER, name)
 
 
+def body_ints(body, name, *, optional=False):
+    value = body.get(name)
+    if value is None:
+        if optional:
+            return None
+        raise invalid(f'{name} 须为整数数组')
+    if not isinstance(value, list) or any(type(item) is not int for item in value):
+        raise invalid(f'{name} 须为整数数组')
+    return value
+
+
 def write_payload(body, geometry):
     start = body_int(body, 'start')
     entries = body.get('blocks')

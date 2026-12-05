@@ -31,6 +31,9 @@ python3 -m loom --root /tmp/loom-five --create 5 20 32 --port 8725
 | POST | `write`，`start`、`blocks`（每项固定长度的十六进制） | 一笔原子写入的回执 |
 | POST | `offline`、`reattach`、`begin`，`member` | 隔离、归位或开始替换 |
 | POST | `scrub`，`first`、`count` | 按范围持久记录巡检证据 |
+| POST | `sweep`，`first`、`count`、`limit` | 创建分批巡检任务，限定每批条带数 |
+| POST | `sweep-batch`，`sweep`，可选 `focus`、`budget` | 执行下一批，或按预算优先重验指定条带 |
+| GET | `sweep` 或 `sweep?id=1` | 任务摘要列表，或逐条带合并报告 |
 | GET | `reports` 或 `reports?id=1` | 最新 30 条巡检摘要，或按编号取报告 |
 | POST | `repair`，`stripe`、`member` | 尝试恢复一处当前有效代次的坏片 |
 | GET | `progress` | 替换代次、当前完成数及待重建条带 |
@@ -41,6 +44,8 @@ python3 -m loom --root /tmp/loom-five --create 5 20 32 --port 8725
 
 阵列限定 3–6 成员、1–512 条带、8–1024 字节块，单次读写最多 96 块。成员目录位于 `member-media/member-NN/epoch-NNNNNN`。每次逻辑写入会生成新条带版本并保留先前文件。以 `loom.sqlite3` 的当前目录为准；报告和回执分别使用各自的序号。服务面向可信本机操作者，默认仅监听回环地址。
 
+分批巡检任务把范围观察拆成受 `limit` 限制的批次，进度持久保存，进程重启后可继续执行；批次之间阵列照常值班。合并报告把范围内每条条带的最新证据分为三类：仍可用于当前判断（目录版本与成员拓扑均未变）、只能代表历史捕获（注明因目录版本还是成员拓扑变化失效）、以及还欠一次观察。现役片段可能被外部改坏而目录版本不变，报告另用「本轮介质复验」标记证据是否来自最新一批观察；值班员可用 `focus` 加小预算优先重验受影响条带，其余条带的既有证据仍可按 `reports?id=` 追溯到原始批次报告。独立巡检与任务批次的报告共用同一编号入口。
+
 ## 生产入口演练
 
 ```sh
@@ -48,4 +53,4 @@ python3 -m compileall -q loom examples
 python3 -m examples.walk all
 ```
 
-`examples.walk` 使用临时介质目录和实际 HTTP 服务。不接触 `.loom-local`。可将 `all` 改为 `read`、`reattach`、`scrub`、`progress`、`step`、`activate`、`restart` 等名字。`restart` 检查两个持同一修订的并发写入只会成功一个，并核对重新打开后的字节与回执。独立自动化测试套件延期。
+`examples.walk` 使用临时介质目录和实际 HTTP 服务。不接触 `.loom-local`。可将 `all` 改为 `read`、`reattach`、`scrub`、`sweep`、`progress`、`step`、`activate`、`restart` 等名字。`sweep` 演练跨进程重启的分批巡检：先扫前半区，重验一条已扫条带，值班写入、定点修复未扫条带的坏片并隔离成员后续扫，最后核对合并报告的证据时效分类与复验标记。`restart` 检查两个持同一修订的并发写入只会成功一个，并核对重新打开后的字节与回执。独立自动化测试套件延期。
