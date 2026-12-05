@@ -1,6 +1,6 @@
 from dataclasses import asdict
 
-from . import inventory, journal, rebuild, reports, topology
+from . import handoff, inventory, journal, rebuild, reports, topology
 from .catalog import Catalog
 from .durability import ensure_directory
 from .geometry import integer
@@ -18,7 +18,36 @@ class Array:
             ensure_directory(root)
         self.catalog = Catalog(root / 'loom.sqlite3', geometry)
         self.geometry = self.catalog.geometry
-        self.media = Media(root / 'member-media', self.geometry.block_bytes)
+        with self.catalog.transaction() as view:
+            job = view.handoff_job()
+        media_name = 'handoff-media' if job is not None and job['state'] == 'cutover' else 'member-media'
+        self.media = Media(root / media_name, self.geometry.block_bytes)
+        target_block = job['block_bytes'] if job is not None else self.geometry.block_bytes
+        self.handoff_media = Media(root / 'handoff-media', target_block)
+
+    def handoff_begin(self, target_members, expected=None):
+        with self.catalog.transaction(write=True) as view:
+            view.guard(expected)
+            return handoff.begin(view, self.geometry, target_members)
+
+    def handoff_step(self, budget, expected=None):
+        with self.catalog.transaction(write=True) as view:
+            view.guard(expected)
+            return handoff.step(view, self.media, self.handoff_media, budget)
+
+    def handoff_progress(self):
+        with self.catalog.transaction() as view:
+            return handoff.progress(view)
+
+    def handoff_cutover(self, expected=None):
+        with self.catalog.transaction(write=True) as view:
+            view.guard(expected)
+            receipt = handoff.cutover(view, self.handoff_media)
+            geometry = view.geometry_snapshot()
+        self.geometry = geometry
+        self.catalog.geometry = geometry
+        self.media = self.handoff_media
+        return receipt
 
     def orient(self):
         with self.catalog.transaction() as view:
@@ -42,7 +71,7 @@ class Array:
     def read(self, start, count):
         return read_blocks(self.catalog, self.media, start, count)
 
-    def write(self, start, blocks, expected):
+    def write(self, start, blocks, expected=None):
         return write_blocks(self.catalog, self.media, start, blocks, expected)
 
     def change(self, action, *, member=None, stripe=None, budget=None, expected=None):

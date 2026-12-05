@@ -130,6 +130,13 @@
       "consumers": "工作台、成员拓扑"
     },
     {
+      "id": "handoff",
+      "path": "loom/handoff.py",
+      "responsibility": "整阵列分批交接",
+      "owned_facts": "目标几何、按 LBA 的复制与待追平位图、阻塞段及切换条件",
+      "consumers": "工作台、HTTP 与服务协调层"
+    },
+    {
       "id": "inventory",
       "path": "loom/inventory.py",
       "responsibility": "介质文件占用",
@@ -470,6 +477,34 @@
         "POST /loom-api/write",
         "提交竞争只能发布一个后继；重开读取持久版本与凭据",
         "一个请求 200 另一个 409，重启可重现字节"
+      ]
+    },
+    {
+      "id": "handoff",
+      "name": "整阵列分批交接",
+      "entry": "POST /loom-api/handoff-begin",
+      "success": "五成员目标按相同块大小覆盖源容量，源在复制期保持唯一权威布局并可继续写，按 LBA 额度分批追平后原子切换，逻辑地址不变",
+      "failure": "源片段暂不可恢复时持久记录阻塞段且不耗额度，未追平或有阻塞拒绝切换",
+      "module_ids": [
+        "handoff",
+        "catalog",
+        "geometry",
+        "placement",
+        "encoding",
+        "decode",
+        "media",
+        "durability",
+        "journal",
+        "writes",
+        "transport"
+      ],
+      "verification": "python3 -m examples.handoff_walk",
+      "steps": [
+        "POST /loom-api/handoff-begin 建立五成员目标作业",
+        "POST /loom-api/handoff-step 按操作者给定 LBA 预算分批复制",
+        "复制期间源写入把已复制与未复制地址一并标脏，跨目标条带边界的地址重新计入额度",
+        "服务重开后 GET /loom-api/handoff-progress 接上同一笔作业与阻塞位置",
+        "POST /loom-api/handoff-cutover 核验后原子切换，原逻辑地址读回含最后确认写入的全部字节"
       ]
     }
   ],

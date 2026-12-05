@@ -31,6 +31,7 @@ def write_blocks(catalog, media, start, blocks, expected=None):
         online = [member for member in members if member.state == 'online']
         if len(online) < geometry.width:
             raise conflict('write_unavailable', '在线成员数不足，无法提交写入')
+        handoff = view.handoff_job()
         revision = view.advance()
         versions = {}
         for index, positions in grouping.items():
@@ -42,6 +43,8 @@ def write_blocks(catalog, media, start, blocks, expected=None):
             for member in online:
                 media.store(member, stripe, fragments[member.slot])
             view.publish(stripe)
+            if handoff is not None and handoff['state'] == 'copying':
+                view.mark_handoff_dirty(positions.keys())
             versions[str(index)] = stripe.token
         return append(view, 'write', dict(start=start, count=len(blocks), versions=versions,
                                           omitted=[member.slot for member in members if member.state != 'online']))

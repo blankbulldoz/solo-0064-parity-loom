@@ -58,6 +58,27 @@
     </section>
   </div>
   <div class="board secondary">
+    <section class="panel" aria-labelledby="handoff-title">
+      <header class="panel-title"><div><h2 id="handoff-title">阵列分批交接</h2><p>三至六成员间换型，源阵列复制期间继续服务，同逻辑地址切换。</p></div></header>
+      <div class="interior">
+        <form id="handoff-begin-form" class="inputs">
+          <label>目标成员数 <input name="members" type="number" min="3" max="6" value="5" required></label>
+          <button class="primary" type="submit">建立交接</button>
+        </form>
+        <div id="handoff" hidden>
+          <p id="handoff-text"></p>
+          <progress id="handoff-progress" aria-label="交接进度"></progress>
+          <p id="handoff-blocked" class="handoff-blocked" hidden></p>
+          <form class="inputs" id="handoff-step-form">
+            <label>本批 LBA 额度 <input name="budget" type="number" min="1" max="128" value="8" required></label>
+            <button class="primary" type="submit">复制一批</button>
+            <button id="handoff-cutover" type="button">校验并切换</button>
+          </form>
+        </div>
+      </div>
+    </section>
+  </div>
+  <div class="board secondary">
     <section class="panel" aria-labelledby="report-title">
       <header class="panel-title"><div><h2 id="report-title">巡检报告</h2><p>按条带范围捕获当时的介质状态。</p></div></header>
       <div class="interior"><form id="scrub-form" class="inputs"><label>起始条带 <input name="first" value="0" min="0" type="number" required></label><label>条带数 <input name="count" value="4" min="1" type="number" required></label><button type="submit" class="primary">巡检</button></form>

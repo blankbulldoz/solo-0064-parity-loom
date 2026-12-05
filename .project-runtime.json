@@ -78,6 +78,10 @@
     {
       "workflow_id": "restart",
       "command": "python3 -m examples.walk restart"
+    },
+    {
+      "workflow_id": "handoff",
+      "command": "python3 -m examples.handoff_walk"
     }
   ]
 }

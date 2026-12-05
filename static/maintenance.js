@@ -29,6 +29,28 @@ export function showProgress(progress) {
   by('activate').disabled = progress.remaining.length !== 0;
 }
 
+export function showHandoff(progress) {
+  const panel = by('handoff');
+  panel.hidden = !progress;
+  by('handoff-begin-form').hidden = Boolean(progress);
+  if (!progress) return;
+  const {target, blocks, blocked, state} = progress;
+  by('handoff-text').textContent =
+    `目标 ${target.members} 成员 · ${target.stripes} 条带 · ${target.block_bytes} B/块；` +
+    `已复制 ${blocks.copied}/${blocks.total}，待追平 ${blocks.outstanding}（其中新覆盖 ${blocks.dirty}）。状态：${state === 'cutover' ? '已切换' : '复制中'}。`;
+  by('handoff-progress').max = Math.max(1, blocks.total);
+  by('handoff-progress').value = blocks.total - blocks.outstanding;
+  const blockedBox = by('handoff-blocked');
+  if (blocked) {
+    blockedBox.hidden = false;
+    blockedBox.textContent = `卡在源条带 ${blocked.source_stripe} · LBA ${blocked.lba}（目标条带 ${blocked.target_stripe}）：${blocked.message}`;
+  } else {
+    blockedBox.hidden = true;
+  }
+  by('handoff-cutover').disabled = state !== 'copying' || blocks.outstanding !== 0 || Boolean(blocked);
+  by('handoff-step-form').hidden = state === 'cutover';
+}
+
 export function showInventory(result) {
   by('inventory').replaceChildren(table(['成员','当前字节','历史字节','未识别','缺件'], result.members.map(member =>
     [member.member,member.bytes.current,member.bytes.retained,member.bytes.unrecognized,member.missing_current])));

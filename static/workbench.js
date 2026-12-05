@@ -1,7 +1,7 @@
 import {call, values} from './api.js';
 import {by, el, label, setTag, table} from './dom.js';
 import {showMap, showProbe} from './matrix.js';
-import {showEvents, showInventory, showMembers, showProgress, showReport} from './maintenance.js';
+import {showEvents, showHandoff, showInventory, showMembers, showProgress, showReport} from './maintenance.js';
 
 const PAGE = 7;
 let overview;
@@ -31,12 +31,16 @@ async function refresh() {
   const request = ++frame;
   const state = await call('orient');
   const count = Math.min(PAGE,state.geometry.stripes - first);
-  const [mapping, probe, inventory, reports, progress] = await Promise.all([
+  const [mapping, probe, inventory, reports, progress, handoffState] = await Promise.all([
     call(`map?first=${first}&count=${count}`), call(`stripe?index=${selected}`), call('inventory'), call('reports'),
     state.members.some(member => member.state === 'rebuilding') ? call('progress').catch(error => {
       if (error.code !== 'no_replacement') throw error;
       return null;
     }) : null,
+    call('handoff-progress').catch(error => {
+      if (error.code === 'no_handoff') return null;
+      throw error;
+    }),
   ]);
   if (request !== frame) return;
   overview = state;
@@ -59,6 +63,7 @@ async function refresh() {
   showMembers(state,mutate);
   showInventory(inventory);
   showProgress(progress);
+  showHandoff(handoffState);
   fillReports(reports);
 }
 
@@ -151,6 +156,32 @@ submit('read-form', async fields => {
   }
 });
 submit('write-form', (fields, control) => mutate('write',{start:Number(fields.start),blocks:fields.blocks.trim().split(/\s+/)},control));
+submit('handoff-begin-form', async (fields, control) => {
+  control.disabled = true;
+  try {
+    const result = await call('handoff-begin', {members:Number(fields.members), expected:overview.revision});
+    alertUser(`交接已建立 · 修订 ${result.revision}：目标 ${result.detail.target_members} 成员、${result.detail.target_stripes} 条带。`);
+    await refresh();
+    await events();
+  } catch (error) { sayError(error); }
+  finally { control.disabled = false; }
+});
+submit('handoff-step-form', async (fields, control) => {
+  control.disabled = true;
+  try {
+    const result = await call('handoff-step', {budget:Number(fields.budget), expected:overview.revision});
+    const detail = result.detail;
+    if (detail.blocked) {
+      alertUser(`复制停在源条带 ${detail.blocked.source_stripe} / LBA ${detail.blocked.lba}：${detail.blocked.message}`, true);
+    } else {
+      alertUser(`本批复制 ${detail.spent} 个 LBA，待追平 ${detail.blocks.outstanding} 个。`);
+    }
+    await refresh();
+    await events();
+  } catch (error) { sayError(error); }
+  finally { control.disabled = false; }
+});
+by('handoff-cutover').addEventListener('click', event => mutate('handoff-cutover', {}, event.currentTarget));
 submit('repair-form', (fields, control) => mutate('repair',{member:Number(fields.member),stripe:selected},control));
 submit('step-form', (fields, control) => mutate('step',{budget:Number(fields.budget)},control));
 submit('scrub-form', async (fields, control) => {

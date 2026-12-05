@@ -74,3 +74,6 @@ progress { width:100%; accent-color:var(--action); }
 .byte-cell { display:inline-block; min-width:150px; max-width:320px; overflow-wrap:anywhere; font-size:.78rem; }
 @media (max-width:850px) { .board { grid-template-columns:minmax(0,1fr); } }
 @media (max-width:440px) { .connection { gap:4px; } #revision { display:none; } .brand { gap:8px; } }
+.handoff-blocked { margin-top:8px; padding:8px 10px; border:1px solid #e3b69a; background:#f9ece3; color:#7b3228; border-radius:6px; overflow-wrap:anywhere; }
+#handoff { padding-top:12px; border-top:1px solid var(--line); }
+#handoff-step-form { flex-wrap:wrap; }

@@ -7,6 +7,8 @@ from .topology import transition
 def begin(view, slot):
     members = view.members()
     target = members[slot]
+    if view.handoff_job() is not None:
+        raise conflict('handoff_in_progress', '整阵列交接进行中，不能同时开始单盘替换')
     if target.state != 'offline' or any(m.state == 'rebuilding' for m in members):
         raise conflict('replacement_not_applicable', '换盘需要一个已隔离成员，且一次只允许一个替换代次')
     return transition(view, target, 'rebuilding', 'begin', epoch=target.epoch + 1)

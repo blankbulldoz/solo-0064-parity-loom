@@ -13,6 +13,7 @@ export const labels = {
   valid:'有效', implicit:'隐式零', missing:'文件缺失', bad_length:'长度异常', bad_digest:'摘要异常', io_error:'读取失败',
   direct:'直接读取', reconstructed:'重建读取', write:'写入', reattach:'复验归位', repair:'定点修复',
   begin:'建立替换代次', step:'处理重建', activate:'校验投用',
+  handoff_begin:'建立阵列交接', handoff_step:'分批复制', handoff_cutover:'交接切换',
 };
 
 export const label = value => labels[value] || value;
