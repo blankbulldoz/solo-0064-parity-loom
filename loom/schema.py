@@ -34,4 +34,23 @@ CREATE TABLE IF NOT EXISTS reports (
   revision INTEGER NOT NULL,
   evidence TEXT NOT NULL
 );
+CREATE TABLE IF NOT EXISTS rebuild_plan (
+  member INTEGER PRIMARY KEY,
+  epoch INTEGER NOT NULL,
+  urgent_first INTEGER,
+  urgent_count INTEGER,
+  rounds INTEGER NOT NULL DEFAULT 0,
+  since_cold INTEGER NOT NULL DEFAULT 0
+);
+CREATE TABLE IF NOT EXISTS rebuild_attempts (
+  member INTEGER NOT NULL,
+  epoch INTEGER NOT NULL,
+  stripe INTEGER NOT NULL,
+  attempts INTEGER NOT NULL,
+  last_outcome TEXT NOT NULL,
+  last_round INTEGER NOT NULL,
+  kind TEXT NOT NULL,
+  detail TEXT,
+  PRIMARY KEY(member, epoch, stripe)
+);
 '''

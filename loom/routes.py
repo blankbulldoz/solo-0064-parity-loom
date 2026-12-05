@@ -1,5 +1,5 @@
 from .errors import missing
-from .wire import body_int, query_int, write_payload
+from .wire import body_int, query_int, step_payload, write_payload
 
 
 API = '/loom-api/'
@@ -33,10 +33,14 @@ def post(array, route, body):
         return array.write(*write_payload(body, array.geometry))
     if route == 'scrub':
         return array.scrub(body_int(body, 'first'), body_int(body, 'count'))
-    if route in ('offline', 'reattach', 'repair', 'begin', 'step', 'activate'):
+    if route == 'step':
+        budget, urgent = step_payload(body, array.geometry)
+        return array.change(route, budget=budget, urgent=urgent,
+                            expected=body_int(body, 'expected', optional=True))
+    if route in ('offline', 'reattach', 'repair', 'begin', 'activate'):
         args = {key: body_int(body, key) for key in {
             'offline': ('member',), 'reattach': ('member',), 'repair': ('member', 'stripe'),
-            'begin': ('member',), 'step': ('budget',), 'activate': (),
+            'begin': ('member',), 'activate': (),
         }[route]}
         return array.change(route, expected=body_int(body, 'expected', optional=True), **args)
     raise missing('未找到写入入口')

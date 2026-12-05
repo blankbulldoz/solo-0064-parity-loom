@@ -49,6 +49,20 @@ def body_int(body, name, *, optional=False):
     return integer(value, 0, MAX_NUMBER, name)
 
 
+def step_payload(body, geometry):
+    budget = body_int(body, 'budget')
+    fields = ('urgent_start', 'urgent_count')
+    if not any(field in body for field in fields):
+        return budget, None
+    if not all(field in body for field in fields):
+        raise invalid('急用范围须同时给出 urgent_start 与 urgent_count')
+    first = body_int(body, 'urgent_start')
+    count = body_int(body, 'urgent_count')
+    integer(first, 0, geometry.blocks - 1, 'urgent_start')
+    integer(count, 1, geometry.blocks - first, 'urgent_count')
+    return budget, (first, count)
+
+
 def write_payload(body, geometry):
     start = body_int(body, 'start')
     entries = body.get('blocks')

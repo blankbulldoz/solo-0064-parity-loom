@@ -60,6 +60,10 @@
       "command": "python3 -m examples.walk step"
     },
     {
+      "workflow_id": "urgent",
+      "command": "python3 -m examples.walk urgent"
+    },
+    {
       "workflow_id": "activate",
       "command": "python3 -m examples.walk activate"
     },

@@ -339,7 +339,7 @@
       "id": "progress",
       "name": "替换进度",
       "entry": "GET /loom-api/progress",
-      "success": "以当前 stripe token 和替换目录校验实际进度",
+      "success": "以当前 stripe token 和替换目录校验实际进度，并区分当前有效、已尝试待再补与已尝试暂阻塞的条带",
       "failure": "降级覆盖可令已重建条带重新待处理",
       "module_ids": [
         "rebuild",
@@ -351,15 +351,15 @@
       "steps": [
         "GET /loom-api/progress",
         "完成状态只由当前条带版本上的有效替换片段给出",
-        "已完成条带在前台覆盖后重新列待补"
+        "已完成条带在前台覆盖后重新列待补，并按尝试次数与类别报告急用和冷区"
       ]
     },
     {
       "id": "step",
       "name": "分批重建",
       "entry": "POST /loom-api/step",
-      "success": "按当前代次小批重建，断点写入替换目录",
-      "failure": "遇到不可恢复条带保留已完成进度和阻塞原因",
+      "success": "按当前代次小批重建，急用逻辑范围优先且冷区仍能轮到，断点写入替换目录",
+      "failure": "遇到不可恢复条带时该尝试计入预算、保留已完成进度和阻塞原因",
       "module_ids": [
         "rebuild",
         "decode",
@@ -370,7 +370,7 @@
       "verification": "python3 -m examples.walk step",
       "steps": [
         "POST /loom-api/step",
-        "预算限制尝试数，阻塞保留前段能够证实的阶段成果",
+        "预算限制尝试数，急用与冷区候选按轮交替推进，阻塞保留前段能够证实的阶段成果",
         "两条中前一条完成、后一条阻塞且之后可继续"
       ]
     },

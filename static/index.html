@@ -53,7 +53,13 @@
       <header class="panel-title"><div><h2 id="member-title">成员维护</h2><p>隔离、复验归位与替换介质</p></div></header>
       <div class="interior"><ul id="members" class="members"></ul><div id="rebuild" hidden>
         <p id="rebuild-text"></p><progress id="rebuild-progress" aria-label="重建进度"></progress>
-        <form class="inputs" id="step-form"><label>本次尝试条带数 <input name="budget" type="number" min="1" max="128" value="3" required></label><button class="primary" type="submit">继续重建</button><button id="activate" type="button">校验并投用</button></form>
+        <div id="rebuild-detail" class="scroll-table" aria-live="polite"></div>
+        <form class="inputs" id="step-form">
+          <label>本次尝试条带数 <input name="budget" type="number" min="1" max="128" value="3" required></label>
+          <label>急用起始地址 <input name="urgent_start" type="number" min="0" placeholder="可空"></label>
+          <label>急用块数 <input name="urgent_count" type="number" min="1" placeholder="可空"></label>
+          <button class="primary" type="submit">继续重建</button><button id="activate" type="button">校验并投用</button>
+        </form>
       </div></div>
     </section>
   </div>

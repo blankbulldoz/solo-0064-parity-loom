@@ -45,7 +45,7 @@ class Array:
     def write(self, start, blocks, expected):
         return write_blocks(self.catalog, self.media, start, blocks, expected)
 
-    def change(self, action, *, member=None, stripe=None, budget=None, expected=None):
+    def change(self, action, *, member=None, stripe=None, budget=None, urgent=None, expected=None):
         with self.catalog.transaction(write=True) as view:
             view.guard(expected)
             if member is not None:
@@ -60,10 +60,18 @@ class Array:
             if action == 'begin':
                 return rebuild.begin(view, member)
             if action == 'step':
-                return rebuild.step(view, self.media, integer(budget, 1, 128, '重建预算'))
+                return rebuild.step(view, self.geometry, self.media,
+                                    integer(budget, 1, 128, '重建预算'),
+                                    urgent=self.urgent_scope(urgent))
             if action == 'activate':
                 return rebuild.activate(view, self.media)
             raise ValueError(f'unknown change: {action}')
+
+    def urgent_scope(self, urgent):
+        if urgent is None:
+            return None
+        return (integer(urgent[0], 0, self.geometry.blocks - 1, '急用起始地址'),
+                integer(urgent[1], 1, self.geometry.blocks - urgent[0], '急用块数'))
 
     def probe(self, index):
         integer(index, 0, self.geometry.stripes - 1, '条带编号')
@@ -83,7 +91,7 @@ class Array:
 
     def progress(self):
         with self.catalog.transaction() as view:
-            return rebuild.progress(view, self.media)
+            return rebuild.progress(view, self.geometry, self.media)
 
     def events(self, after=0, limit=20, sequence=None):
         with self.catalog.transaction() as view:

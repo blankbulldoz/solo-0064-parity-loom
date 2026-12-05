@@ -68,6 +68,8 @@ textarea { resize:vertical; font-family:var(--mono); }
 summary { font-weight:650; cursor:pointer; }
 #rebuild { padding-top:12px; border-top:1px solid var(--line); }
 progress { width:100%; accent-color:var(--action); }
+.rebuild-note { font-size:.8rem; margin:9px 0 3px; overflow-wrap:anywhere; }
+#rebuild-detail table { font-size:.8rem; }
 .event { display:flex; flex-wrap:wrap; gap:4px 10px; border-bottom:1px solid var(--line); padding:7px 0; overflow-wrap:anywhere; }
 .event small { color:var(--muted); }
 .report-select { display:flex; gap:6px; align-items:center; margin:11px 0 7px; }

@@ -16,7 +16,8 @@ class Catalog:
         if geometry is not None:
             with self.connection() as db:
                 db.execute('PRAGMA journal_mode=WAL')
-                db.executescript(SCHEMA)
+        with self.connection() as db:
+            db.executescript(SCHEMA)
         with self.transaction(write=geometry is not None) as view:
             row = view.db.execute('SELECT * FROM header WHERE id = 1').fetchone()
             if row is None:

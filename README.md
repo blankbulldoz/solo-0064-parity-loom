@@ -18,6 +18,8 @@ python3 -m loom --root /tmp/loom-five --create 5 20 32 --port 8725
 
 建议先读逻辑块 0–2，再隔离成员 1 并重读，观察第一块来自校验重建。完成一次降级写之后，复验归位会发现原介质缺件。可选择换盘、分批完成重建，最后校验并投用。
 
+分批重建可带一段急用逻辑地址：`step` 的正文加入 `urgent_start` 与 `urgent_count` 后，范围内的条带优先处理，但连续两笔急用尝试后若冷区仍有候选，下一笔预算先给冷条带。`progress` 的 `attempted` 逐条给出尝试次数、类别（急用/冷区）和当前状态：当前有效、已尝试待再补、已尝试暂阻塞，另列 `remaining`、`urgent_remaining` 与 `cold_remaining`。阻塞的尝试计入预算并记住原因，后续轮次仍能处理其他条带，条件恢复后可回来补。
+
 ## 接口
 
 以下路径均位于 `/loom-api/`。POST 使用 JSON 对象。可选 `expected` 是全阵列修订号。
@@ -33,8 +35,8 @@ python3 -m loom --root /tmp/loom-five --create 5 20 32 --port 8725
 | POST | `scrub`，`first`、`count` | 按范围持久记录巡检证据 |
 | GET | `reports` 或 `reports?id=1` | 最新 30 条巡检摘要，或按编号取报告 |
 | POST | `repair`，`stripe`、`member` | 尝试恢复一处当前有效代次的坏片 |
-| GET | `progress` | 替换代次、当前完成数及待重建条带 |
-| POST | `step`，`budget`（1–128） | 本轮完成、阻塞及待处理条带 |
+| GET | `progress` | 替换代次、急用范围、按条带分类的尝试状态及待重建条带 |
+| POST | `step`，`budget`（1–128），可选 `urgent_start`、`urgent_count` | 本轮尝试的急用/冷区条带、阻塞及待处理条带 |
 | POST | `activate`，空对象 | 核验当前成员和条带并投用 |
 | GET | `events?after=0&limit=20` 或 `events?seq=1` | 指令回执和序号 |
 | GET | `inventory` | 当前、历史及未识别文件统计 |
@@ -48,4 +50,4 @@ python3 -m compileall -q loom examples
 python3 -m examples.walk all
 ```
 
-`examples.walk` 使用临时介质目录和实际 HTTP 服务。不接触 `.loom-local`。可将 `all` 改为 `read`、`reattach`、`scrub`、`progress`、`step`、`activate`、`restart` 等名字。`restart` 检查两个持同一修订的并发写入只会成功一个，并核对重新打开后的字节与回执。独立自动化测试套件延期。
+`examples.walk` 使用临时介质目录和实际 HTTP 服务。不接触 `.loom-local`。可将 `all` 改为 `read`、`reattach`、`scrub`、`progress`、`step`、`urgent`、`activate`、`restart` 等名字。`restart` 检查两个持同一修订的并发写入只会成功一个，并核对重新打开后的字节与回执。`urgent` 演示急用片重建后被前台覆盖、冷区一度阻塞、服务重启后继续，并按当前有效片段核验投用。

@@ -54,6 +54,8 @@ async function refresh() {
   by('scrub-form').elements.first.max = state.geometry.stripes - 1;
   by('scrub-form').elements.count.max = state.geometry.stripes;
   if (Number(by('scrub-form').elements.count.value) > state.geometry.stripes) by('scrub-form').elements.count.value = state.geometry.stripes;
+  by('step-form').elements.urgent_start.max = state.blocks - 1;
+  by('step-form').elements.urgent_count.max = state.blocks;
   showMap(mapping,state,selected,index => { selected = index; refresh().catch(sayError); });
   showProbe(probe,state);
   showMembers(state,mutate);
@@ -68,8 +70,9 @@ async function mutate(route, parameters, control) {
   if (control) control.disabled = true;
   try {
     const result = await call(route,{...parameters,expected:overview.revision});
-    if (result.detail?.blocked) {
-      alertUser(`条带 ${result.detail.blocked.stripe} 暂无法重建。此前已完成 ${result.detail.completed.length} 条。`, true);
+    if (result.detail?.blocked && route === 'step') {
+      const pending = result.detail.remaining.length ? `待再补 ${result.detail.remaining.join('、')}` : '已无待补';
+      alertUser(`条带 ${result.detail.blocked.stripe} 暂无法重建，本轮尝试 ${result.detail.spent} 条。${pending}。`, true);
     } else {
       const text = route === 'offline' ? '已隔离' : label(route);
       alertUser(result.changed === false ? '当前片段已经有效。' : `${text}完成 · 修订 ${result.revision}`);
@@ -152,7 +155,14 @@ submit('read-form', async fields => {
 });
 submit('write-form', (fields, control) => mutate('write',{start:Number(fields.start),blocks:fields.blocks.trim().split(/\s+/)},control));
 submit('repair-form', (fields, control) => mutate('repair',{member:Number(fields.member),stripe:selected},control));
-submit('step-form', (fields, control) => mutate('step',{budget:Number(fields.budget)},control));
+submit('step-form', (fields, control) => {
+  const parameters = {budget:Number(fields.budget)};
+  if (fields.urgent_start !== '' || fields.urgent_count !== '') {
+    parameters.urgent_start = Number(fields.urgent_start);
+    parameters.urgent_count = Number(fields.urgent_count);
+  }
+  return mutate('step',parameters,control);
+});
 submit('scrub-form', async (fields, control) => {
   control.disabled = true;
   const request = ++reportRequest;

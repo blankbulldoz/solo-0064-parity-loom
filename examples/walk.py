@@ -195,6 +195,83 @@ def step(s):
     return first
 
 
+def urgent(root):
+    """Drive an urgent scope beside cold stripes through an overwrite, a
+    blocked cold region, a service restart and the final activation check."""
+    kept = {}
+    cold_run = []
+    with station(root, Geometry(4, 6, 8)) as s:
+        s.write(0, *range(1, 19))
+        s.lane('offline', 1)
+        s.lane('begin', 1)
+        started = s.send('progress')
+        assert started['remaining'] == [0, 1, 2, 3, 4, 5] and started['urgent'] is None
+
+        first = s.send('step', dict(budget=1, urgent_start=12, urgent_count=6))['detail']
+        assert first['tried'] == [dict(stripe=4, kind='urgent', outcome='completed')]
+        placed = s.send('progress')
+        assert placed['urgent'] == dict(start=12, count=6)
+        assert placed['urgent_remaining'] == [5] and placed['cold_remaining'] == [0, 1, 2, 3]
+
+        s.write(12, 21, 22, 23)
+        overwritten = s.send('progress')
+        assert overwritten['rework'] == [4] and overwritten['urgent_remaining'] == [4, 5]
+        assert next(item for item in overwritten['attempted']
+                    if item['stripe'] == 4)['current'] == 'rework'
+
+        for _ in range(3):
+            round_detail = s.send('step', dict(budget=1))['detail']
+            assert round_detail['spent'] == 1
+            cold_run.append(round_detail['tried'][0]['kind'])
+        assert cold_run == ['urgent', 'cold', 'urgent']
+        assert s.send('progress')['urgent_remaining'] == []
+        assert s.send('progress')['remaining'] == [1, 2, 3]
+
+        kept['partner-0-1'] = s.file(1, 0).read_bytes()
+        s.file(1, 0).write_bytes(b'!')
+        blocked_round = s.send('step', dict(budget=2))['detail']
+        assert [item['stripe'] for item in blocked_round['tried']] == [1, 2]
+        assert blocked_round['tried'][0]['outcome'] == 'blocked'
+        assert blocked_round['tried'][1]['outcome'] == 'completed'
+        assert blocked_round['spent'] == 2 and blocked_round['blocked_stripes'] == [1]
+        third = s.send('step', dict(budget=1))['detail']
+        assert third['tried'] == [dict(stripe=3, kind='cold', outcome='completed')]
+        saved = s.send('progress')
+        assert saved['remaining'] == [1] and saved['blocked'] == [1]
+        assert next(item for item in saved['attempted']
+                    if item['stripe'] == 1)['current'] == 'blocked'
+        assert set(saved['valid']).issubset({item['stripe'] for item in saved['attempted']
+                                             if item['current'] == 'valid'})
+
+    with station(root) as s:
+        resumed = s.send('progress')
+        assert resumed['remaining'] == [1] and resumed['blocked'] == [1]
+        assert resumed['urgent'] == dict(start=12, count=6) and resumed['urgent_remaining'] == []
+        assert resumed['rounds'] == saved['rounds'] and resumed['since_cold'] == saved['since_cold']
+        assert next(item for item in resumed['attempted']
+                    if item['stripe'] == 1)['attempts'] == 1
+        retry = s.send('step', dict(budget=1))['detail']
+        assert retry['tried'] == [dict(stripe=1, kind='cold', outcome='blocked')]
+        assert retry['spent'] == 1 and retry['completed'] == [] and retry['remaining'] == [1]
+        assert retry['blocked_stripes'] == [1] and retry['blocked']['stripe'] == 1
+        assert next(item for item in s.send('progress')['attempted']
+                    if item['stripe'] == 1)['attempts'] == 2
+        s.file(1, 0).write_bytes(kept['partner-0-1'])
+        healed = s.send('step', dict(budget=1))['detail']
+        assert healed['completed'] == [1] and healed['remaining'] == []
+        final = s.send('progress')
+        assert all(item['current'] == 'valid' for item in final['attempted']), final
+        assert final['remaining'] == [] and final['blocked'] == []
+        assert final['urgent_remaining'] == [] and final['cold_remaining'] == []
+        s.send('activate', {})
+        blocks = s.data(0, 18)
+        assert [item['source'] for item in blocks] == ['direct'] * 18
+        assert [item['hex'] for item in blocks[12:15]] == ['15' * 8, '16' * 8, '17' * 8]
+        s.send('progress', status=409, error='no_replacement')
+    return dict(urgent=placed['urgent'], rework=overwritten['rework'], cold_run=cold_run,
+                blocked=saved['blocked'], resumed=resumed['remaining'], final_valid=final['valid'])
+
+
 def activate(s):
     s.write(0, 4, 5)
     s.lane('offline', 1)
@@ -264,17 +341,18 @@ def restart(root):
 WALKS = dict(orient=orient, map=mapping, write=write, read=read, offline=offline, reattach=reattach,
              scrub=scrub, reports=reports, repair=repair, begin=begin, progress=progress, step=step,
              activate=activate, events=events, inventory=inventory, stripe=stripe)
+REOPENED = dict(urgent=urgent, restart=restart)
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('workflow', nargs='?', default='all', choices=['all', 'restart', *WALKS])
+    parser.add_argument('workflow', nargs='?', default='all', choices=['all', *WALKS, *REOPENED])
     name = parser.parse_args().workflow
-    for selected in [*WALKS, 'restart'] if name == 'all' else [name]:
+    for selected in [*WALKS, *REOPENED] if name == 'all' else [name]:
         with TemporaryDirectory(prefix='loom-walk-') as directory:
             root = Path(directory)
-            if selected == 'restart':
-                observation = restart(root)
+            if selected in REOPENED:
+                observation = REOPENED[selected](root)
             else:
                 with station(root, Geometry(4, 6, 8)) as live:
                     observation = WALKS[selected](live)

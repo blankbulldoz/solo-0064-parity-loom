@@ -20,13 +20,30 @@ export function showMembers(overview, operate) {
   by('members').replaceChildren(...items);
 }
 
+const scopeText = scope => scope ? `逻辑地址 ${scope.start} 起 ${scope.count} 块` : '未指定（按条带顺序）';
+const currentText = {valid:'当前有效', rework:'已尝试·待再补', blocked:'已尝试·暂阻塞'};
+const currentTone = {valid:'good', rework:'warn', blocked:'bad'};
+
 export function showProgress(progress) {
   by('rebuild').hidden = !progress;
   if (!progress) return;
-  by('rebuild-text').textContent = `成员 ${progress.member} 已验证 ${progress.done}/${progress.written} 条，待处理 ${progress.remaining.length} 条。`;
+  const counts = `当前有效 ${progress.valid.length} 条 · 还要再补 ${progress.remaining.length} 条`;
+  by('rebuild-text').textContent = `成员 ${progress.member} · ${counts} · 急用范围 ${scopeText(progress.urgent)} · 已进行 ${progress.rounds} 轮。`;
   by('rebuild-progress').max = Math.max(1, progress.written);
-  by('rebuild-progress').value = progress.written ? progress.done : 1;
+  by('rebuild-progress').value = progress.written ? progress.done : 0;
   by('activate').disabled = progress.remaining.length !== 0;
+
+  const rows = progress.attempted.map(entry => {
+    const scheduled = entry.urgent || entry.kind === 'urgent' ? '急用' : '冷区';
+    const reason = entry.reason?.code === 'unrecoverable' ? '缺可信片段' : '';
+    const state = el('span', `${currentText[entry.current]}${reason ? `（${reason}）` : ''}`, `tag ${currentTone[entry.current]}`);
+    return [entry.stripe, scheduled, entry.attempts, entry.round, state];
+  });
+  const pending = progress.remaining.length ? progress.remaining.join('、') : '—';
+  const blocked = progress.blocked.length ? ` · 暂阻塞 ${progress.blocked.join('、')}` : '';
+  by('rebuild-detail').replaceChildren(
+    el('p', `待再补 ${pending}${blocked}`, 'rebuild-note'),
+    ...(rows.length ? [table(['条带','类别','尝试次数','轮次','状态'], rows)] : []));
 }
 
 export function showInventory(result) {
