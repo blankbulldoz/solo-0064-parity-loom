@@ -39,4 +39,6 @@ def post(array, route, body):
             'begin': ('member',), 'step': ('budget',), 'activate': (),
         }[route]}
         return array.change(route, expected=body_int(body, 'expected', optional=True), **args)
+    if route == 'linechange':
+        return array.linechange(body)
     raise missing('未找到写入入口')

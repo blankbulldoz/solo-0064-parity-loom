@@ -240,6 +240,80 @@ def stripe(s):
     return [empty['state'],data['state']]
 
 
+def _seed_linechange(s):
+    """三处现役坏片，伤在不同成员、不同条带：s0/成员1、s1/成员2、s2/成员0。"""
+    s.write(0, *range(1, 10))
+    s.file(0, 1).unlink()
+    s.file(1, 2).write_bytes(b'!')
+    s.file(2, 0).write_bytes(b'?')
+    before = s.send('orient')['revision']
+    assessment = s.send('stripe?index=0')
+    assert assessment['state'] == 'recoverable'
+    return before
+
+
+def linechange(s):
+    before = _seed_linechange(s)
+    # 每个成员单独停用（给足名额）都应成立，先修需求各不同。
+    alone = {}
+    for member in range(4):
+        result = s.send('linechange', dict(windows=[dict(capacity=1, repair_quota=5)],
+                        members=[dict(member=member, windows=[0])], repair_stripes=[0, 1, 2]))
+        assert result['covered'] == 1 and result['windows'][0]['check'] == 'pass'
+        alone[member] = result['windows'][0]['pre_repairs']
+    assert alone == {0: [0, 1], 1: [1, 2], 2: [0, 2], 3: [0, 1, 2]}
+
+    # 演练 A：共用一个时段改变结果（容量竞争 vs 单异或双离线）。
+    drill_a = dict(
+        windows=[dict(name='W1', capacity=1, repair_quota=1),
+                 dict(name='W2', capacity=1, repair_quota=1),
+                 dict(name='W3', capacity=1, repair_quota=1)],
+        members=[dict(member=0, windows=[1, 2]), dict(member=1, windows=[1]),
+                 dict(member=2, windows=[0, 1])], repair_stripes=[0, 1, 2])
+    plan_a = s.send('linechange', drill_a)
+    assert plan_a['covered'] == 2 and plan_a['repair_count'] == 3
+    assert [window['members'] for window in plan_a['windows']] == [[], [2], [0]]
+    assert all(window['check'] == 'pass' for window in plan_a['windows'])
+    assert plan_a['unscheduled'][0]['member'] == 1
+    assert plan_a['unscheduled'][0]['blocker']['code'] == 'window_capacity'
+    # W2 容量提到 2：双离线仍被单异或拒绝，覆盖不会变好，但阻塞原因变为双离线条带。
+    shared = json.loads(json.dumps(drill_a))
+    shared['windows'][1]['capacity'] = 2
+    plan_shared = s.send('linechange', shared)
+    assert plan_shared['covered'] == 2
+    assert plan_shared['unscheduled'][0]['blocker']['code'] == 'simultaneous_offline'
+    assert plan_shared['unscheduled'][0]['blocker']['stripe'] is not None
+
+    # 演练 B：换先修位置（允许范围/名额）改变覆盖结果。
+    drill_b = dict(
+        windows=[dict(name='W1', capacity=1, repair_quota=1),
+                 dict(name='W2', capacity=1, repair_quota=1),
+                 dict(name='W3', capacity=1, repair_quota=1)],
+        members=[dict(member=0, windows=[1, 2]), dict(member=2, windows=[0, 1])],
+        repair_stripes=[0, 1, 2])
+    plan_b = s.send('linechange', drill_b)
+    assert plan_b['covered'] == 2 and plan_b['repair_count'] == 3
+    forbidden = json.loads(json.dumps(drill_b))
+    forbidden['repair_stripes'] = [0, 1]
+    plan_forbidden = s.send('linechange', forbidden)
+    assert plan_forbidden['covered'] == 1
+    assert plan_forbidden['unscheduled'][0]['blocker']['code'] == 'repair_stripe_not_allowed'
+    assert plan_forbidden['unscheduled'][0]['blocker']['stripe'] == 2
+    no_quota = json.loads(json.dumps(drill_b))
+    no_quota['windows'][0]['repair_quota'] = 0
+    plan_no_quota = s.send('linechange', no_quota)
+    assert plan_no_quota['covered'] == 1
+    assert plan_no_quota['unscheduled'][0]['blocker']['code'] == 'repair_quota_exhausted'
+
+    # 排程全程只读：阵列修订不变，三处现役坏片保持原状。
+    assert s.send('orient')['revision'] == before
+    assert not s.file(0, 1).exists()
+    assert s.send('stripe?index=1')['state'] == 'recoverable'
+    return dict(alone=alone, covered_a=plan_a['covered'], shared=plan_shared['unscheduled'][0]['blocker']['code'],
+                covered_b=plan_b['covered'], forbidden=plan_forbidden['covered'],
+                no_quota=plan_no_quota['unscheduled'][0]['blocker']['code'])
+
+
 def restart(root):
     with station(root, Geometry(4, 6, 8)) as s:
         s.write(2, 57, 97)
@@ -263,7 +337,8 @@ def restart(root):
 
 WALKS = dict(orient=orient, map=mapping, write=write, read=read, offline=offline, reattach=reattach,
              scrub=scrub, reports=reports, repair=repair, begin=begin, progress=progress, step=step,
-             activate=activate, events=events, inventory=inventory, stripe=stripe)
+             activate=activate, events=events, inventory=inventory, stripe=stripe,
+             linechange=linechange)
 
 
 def main():

@@ -76,6 +76,10 @@
       "command": "python3 -m examples.walk stripe"
     },
     {
+      "workflow_id": "linechange",
+      "command": "python3 -m examples.walk linechange"
+    },
+    {
       "workflow_id": "restart",
       "command": "python3 -m examples.walk restart"
     }

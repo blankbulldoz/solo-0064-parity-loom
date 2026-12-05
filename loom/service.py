@@ -1,6 +1,6 @@
 from dataclasses import asdict
 
-from . import inventory, journal, rebuild, reports, topology
+from . import inventory, journal, rebuild, reports, schedule, topology
 from .catalog import Catalog
 from .durability import ensure_directory
 from .geometry import integer
@@ -93,3 +93,9 @@ class Array:
         with self.catalog.transaction() as view:
             revision = view.revision()
             return dict(revision=revision, members=inventory.size_groups(view, self.media))
+
+    def linechange(self, body):
+        with self.catalog.transaction() as view:
+            revision = view.revision()
+            result = schedule.plan(self.geometry, self.media, view.members(), view.stripes(), body)
+            return dict(revision=revision, **result)

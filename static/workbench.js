@@ -2,6 +2,7 @@ import {call, values} from './api.js';
 import {by, el, label, setTag, table} from './dom.js';
 import {showMap, showProbe} from './matrix.js';
 import {showEvents, showInventory, showMembers, showProgress, showReport} from './maintenance.js';
+import {scheduleText, showSchedule} from './schedule.js';
 
 const PAGE = 7;
 let overview;
@@ -162,6 +163,19 @@ submit('scrub-form', async (fields, control) => {
     if (request !== reportRequest) return;
     fillReports(reports,result.id);
     showReport(result);
+  } finally { control.disabled = false; }
+});
+by('linechange-input').value = scheduleText();
+submit('linechange-form', async (fields, control) => {
+  let payload;
+  try {
+    payload = JSON.parse(fields.plan);
+  } catch {
+    throw new Error('排程输入须是有效 JSON');
+  }
+  control.disabled = true;
+  try {
+    showSchedule(await call('linechange', payload));
   } finally { control.disabled = false; }
 });
 refresh().then(events).catch(sayError);

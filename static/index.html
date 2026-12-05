@@ -69,6 +69,20 @@
       <details class="action-drawer"><summary>指令回执</summary><div id="events" class="events"></div><div class="inputs"><button id="event-next" type="button">更新回执</button></div></details></div>
     </section>
   </div>
+  <div class="board secondary">
+    <section class="panel linechange-panel" aria-labelledby="linechange-title">
+      <header class="panel-title"><div><h2 id="linechange-title">机柜换线排程</h2><p>只读演练：按介质实测判断停用集合下各条带能否重建，最大化覆盖、同覆盖少修复。</p></div></header>
+      <div class="interior">
+        <form id="linechange-form" class="write-form">
+          <label>排程输入（windows 时段容量与修复名额、members 待停用成员及可选时段、repair_stripes 允许先修条带）
+            <textarea name="plan" rows="12" spellcheck="false" required></textarea>
+          </label>
+          <button class="primary" type="submit">生成排程（不改阵列）</button>
+        </form>
+        <div id="linechange-result" class="linechange-result" aria-live="polite"></div>
+      </div>
+    </section>
+  </div>
 </main>
 </body>
 </html>

@@ -36,10 +36,23 @@ python3 -m loom --root /tmp/loom-five --create 5 20 32 --port 8725
 | GET | `progress` | 替换代次、当前完成数及待重建条带 |
 | POST | `step`，`budget`（1–128） | 本轮完成、阻塞及待处理条带 |
 | POST | `activate`，空对象 | 核验当前成员和条带并投用 |
+| POST | `linechange`，`windows`、`members`、`repair_stripes` | 只读换线排程演练，见下 |
 | GET | `events?after=0&limit=20` 或 `events?seq=1` | 指令回执和序号 |
 | GET | `inventory` | 当前、历史及未识别文件统计 |
 
 阵列限定 3–6 成员、1–512 条带、8–1024 字节块，单次读写最多 96 块。成员目录位于 `member-media/member-NN/epoch-NNNNNN`。每次逻辑写入会生成新条带版本并保留先前文件。以 `loom.sqlite3` 的当前目录为准；报告和回执分别使用各自的序号。服务面向可信本机操作者，默认仅监听回环地址。
+
+## 机柜换线排程（只读演练）
+
+`POST /loom-api/linechange` 在不改阵列的前提下，为待停用成员排一条可执行的换线计划。请求字段：
+
+- `windows`：按时段顺序排列，每项 `name`（可选）、`capacity`（同时停用上限）、`repair_quota`（该时段前可用的修复名额）。
+- `members`：待停用成员，每项 `member` 与可选时段索引 `windows`（数组）。
+- `repair_stripes`：允许先修的条带编号。
+
+排程先对每个已发布条带做介质实测（`physical` 探针），列出每个成员单独停用时该条带是否还能重建：单异或校验下未知片段不超过一个才可重建。随后按时段推进，把停用视为同时发生，时段结束后成员按原状态恢复；段前修复只能使用那时可读的片段（同条带其余片段全部有效），并按最早截止优先填入各段名额。计划最大化覆盖待办成员，覆盖数相同时修复数最少，再以确定性次序打破平局。
+
+返回 `covered`/`total`、`repair_count`、逐时段的 `pre_repairs` 与同时停用 `members` 及 `check`、未排成员的 `blocker`（指明最先卡住的条带或时段约束，如 `window_capacity`、`simultaneous_offline`、`repair_stripe_not_allowed`、`repair_quota_exhausted`），以及 `stripe_assessment` 实测明细。两名成员在同一时段停用会在每条带上产生两个未知片段，单异或无法重建，容量再大也不会并排。整个入口只读，响应携带快照 `revision`，阵列修订与介质保持原状。
 
 ## 生产入口演练
 
@@ -48,4 +61,4 @@ python3 -m compileall -q loom examples
 python3 -m examples.walk all
 ```
 
-`examples.walk` 使用临时介质目录和实际 HTTP 服务。不接触 `.loom-local`。可将 `all` 改为 `read`、`reattach`、`scrub`、`progress`、`step`、`activate`、`restart` 等名字。`restart` 检查两个持同一修订的并发写入只会成功一个，并核对重新打开后的字节与回执。独立自动化测试套件延期。
+`examples.walk` 使用临时介质目录和实际 HTTP 服务。不接触 `.loom-local`。可将 `all` 改为 `read`、`reattach`、`scrub`、`progress`、`step`、`activate`、`linechange`、`restart` 等名字。`restart` 检查两个持同一修订的并发写入只会成功一个，并核对重新打开后的字节与回执。独立自动化测试套件延期。

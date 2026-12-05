@@ -72,5 +72,13 @@ progress { width:100%; accent-color:var(--action); }
 .event small { color:var(--muted); }
 .report-select { display:flex; gap:6px; align-items:center; margin:11px 0 7px; }
 .byte-cell { display:inline-block; min-width:150px; max-width:320px; overflow-wrap:anywhere; font-size:.78rem; }
+.linechange-panel { grid-column:1 / -1; }
+#linechange-form textarea { width:100%; min-height:230px; font-size:.78rem; }
+.linechange-result { margin-top:14px; }
+.linechange-result h3 { font-size:.95rem; margin:16px 0 8px; }
+.linechange-result .blockers { padding:0; margin:0; list-style:none; }
+.linechange-result .blockers li { display:flex; flex-wrap:wrap; gap:6px 12px; align-items:baseline; padding:8px 0; border-bottom:1px solid var(--line); }
+.linechange-result .blockers li:last-child { border-bottom:0; }
+.blocker-reason { color:#783d2d; }
 @media (max-width:850px) { .board { grid-template-columns:minmax(0,1fr); } }
 @media (max-width:440px) { .connection { gap:4px; } #revision { display:none; } .brand { gap:8px; } }
