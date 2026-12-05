@@ -46,6 +46,9 @@ python3 -m loom --root /tmp/loom-five --create 5 20 32 --port 8725
 ```sh
 python3 -m compileall -q loom examples
 python3 -m examples.walk all
+python3 -m examples.parity_cost
 ```
 
 `examples.walk` 使用临时介质目录和实际 HTTP 服务。不接触 `.loom-local`。可将 `all` 改为 `read`、`reattach`、`scrub`、`progress`、`step`、`activate`、`restart` 等名字。`restart` 检查两个持同一修订的并发写入只会成功一个，并核对重新打开后的字节与回执。独立自动化测试套件延期。
+
+`examples.parity_cost` 复算差量（读改写）与重算（剩余块重算）的读片成本对照并自带断言，判断边界与计算假设见 `docs/parity-write-strategy.md`。
