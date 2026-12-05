@@ -2,6 +2,7 @@ import {call, values} from './api.js';
 import {by, el, label, setTag, table} from './dom.js';
 import {showMap, showProbe} from './matrix.js';
 import {showEvents, showInventory, showMembers, showProgress, showReport} from './maintenance.js';
+import {initBorrow} from './borrow.js';
 
 const PAGE = 7;
 let overview;
@@ -164,4 +165,5 @@ submit('scrub-form', async (fields, control) => {
     showReport(result);
   } finally { control.disabled = false; }
 });
+initBorrow();
 refresh().then(events).catch(sayError);

@@ -261,9 +261,20 @@ def restart(root):
     return states
 
 
+def borrow(s):
+    # 借片恢复示范自带五成员目标与三成员只读源介质，在本工作根下另开目录与服务。
+    from examples.borrow_demo import run_scenario
+    work = Path(s.array.root) / 'borrow-work'
+    report = run_scenario(work, verbose=False)
+    return dict(ok=report['ok'], scene_order=report['scene_order'],
+                record=report['record_path'],
+                record_verified=report['record_verification']['verified'],
+                stages=[stage['stage'] for stage in report['stages']])
+
+
 WALKS = dict(orient=orient, map=mapping, write=write, read=read, offline=offline, reattach=reattach,
              scrub=scrub, reports=reports, repair=repair, begin=begin, progress=progress, step=step,
-             activate=activate, events=events, inventory=inventory, stripe=stripe)
+             activate=activate, events=events, inventory=inventory, stripe=stripe, borrow=borrow)
 
 
 def main():

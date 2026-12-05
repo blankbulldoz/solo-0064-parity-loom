@@ -3,6 +3,7 @@ import json
 from pathlib import Path
 import re
 import sqlite3
+import traceback
 from urllib.parse import urlsplit
 
 from .errors import LoomError, invalid, missing
@@ -83,6 +84,10 @@ class Handler(BaseHTTPRequestHandler):
                 self.storage_error(error)
         except (OSError, sqlite3.DatabaseError) as error:
             self.storage_error(error)
+        except Exception as error:  # 未预期的业务缺陷也要返回 JSON，而不是断连
+            traceback.print_exc()
+            self.json(500, dict(error='internal_error', message='工作台内部处理失败，请查看服务日志',
+                                details=dict(type=type(error).__name__, message=str(error))))
 
     def storage_error(self, error):
         self.log_error('%s', type(error).__name__)

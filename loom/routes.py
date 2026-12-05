@@ -1,5 +1,6 @@
 from .errors import missing
-from .wire import body_int, query_int, write_payload
+from .wire import (body_bool, body_int, body_session, body_text, query_int,
+                   query_session, write_payload)
 
 
 API = '/loom-api/'
@@ -25,6 +26,12 @@ def get(array, route, query):
         return array.events(after=number('after', 0), limit=number('limit', 20, low=1, high=100))
     if route == 'inventory':
         return array.inventory()
+    if route == 'borrow/state':
+        return array.borrow_state(query_session(query))
+    if route == 'borrow/sessions':
+        return array.borrow_sessions()
+    if route == 'borrow/record':
+        return array.borrow_record(query_session(query) if 'session' in query else None)
     raise missing('未找到读取入口')
 
 
@@ -39,4 +46,20 @@ def post(array, route, body):
             'begin': ('member',), 'step': ('budget',), 'activate': (),
         }[route]}
         return array.change(route, expected=body_int(body, 'expected', optional=True), **args)
+    if route == 'borrow/attach':
+        return array.borrow_attach(
+            body_text(body, 'source'), body_int(body, 'stripe'),
+            address=body_int(body, 'address', optional=True),
+            label=body_text(body, 'label', max_len=64, optional=True))
+    if route == 'borrow/scan':
+        return array.borrow_scan(body_session(body), body_int(body, 'budget'),
+                                 stop_on_match=body_bool(body, 'stop_on_match', default=True))
+    if route == 'borrow/rejudge':
+        return array.borrow_rejudge(body_session(body))
+    if route == 'borrow/adopt':
+        return array.borrow_adopt(body_session(body), body_int(body, 'candidate'))
+    if route == 'borrow/apply':
+        return array.borrow_apply(body_session(body))
+    if route == 'borrow/verify':
+        return array.borrow_verify(body_session(body))
     raise missing('未找到写入入口')

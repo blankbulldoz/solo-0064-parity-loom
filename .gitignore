@@ -1,4 +1,5 @@
 __pycache__/
 *.py[cod]
 .loom-local/
+.loom-borrow-demo/
 .DS_Store

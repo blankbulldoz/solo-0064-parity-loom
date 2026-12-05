@@ -74,3 +74,18 @@ progress { width:100%; accent-color:var(--action); }
 .byte-cell { display:inline-block; min-width:150px; max-width:320px; overflow-wrap:anywhere; font-size:.78rem; }
 @media (max-width:850px) { .board { grid-template-columns:minmax(0,1fr); } }
 @media (max-width:440px) { .connection { gap:4px; } #revision { display:none; } .brand { gap:8px; } }
+
+/* 借片恢复面板 */
+.borrow-panel .inputs label:has(input[name="source"]) { width:min(420px,100%); }
+.borrow-panel .inputs input[name="source"] { width:100%; }
+.borrow-controls { border-top:1px solid var(--line); padding-top:10px; margin-top:2px; }
+.borrow-summary { margin:10px 0; }
+.borrow-summary-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(220px,1fr)); gap:8px; margin:0; }
+.borrow-summary-item { border:1px solid var(--line); border-radius:6px; padding:8px 10px; background:#fafbf8; }
+.borrow-summary-item dt { color:var(--muted); font-size:.76rem; margin-bottom:3px; }
+.borrow-summary-item dd { margin:0; font-size:.86rem; display:flex; flex-wrap:wrap; gap:4px; align-items:center; overflow-wrap:anywhere; }
+.borrow-trace { max-height:260px; overflow:auto; }
+.borrow-trace .warn-event { background:#fdf6e3; border-radius:5px; padding-left:8px; }
+#borrow-record table { font-size:.82rem; }
+#borrow-record td:first-child { color:var(--muted); white-space:nowrap; width:1%; }
+.muted { color:var(--muted); }

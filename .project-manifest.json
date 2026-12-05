@@ -135,6 +135,13 @@
       "responsibility": "介质文件占用",
       "owned_facts": "已知历史、未识别与活跃引用字节",
       "consumers": "值班与用量决策"
+    },
+    {
+      "id": "borrow",
+      "path": "loom/borrow.py",
+      "responsibility": "离线只读介质借片恢复",
+      "owned_facts": "源介质只读候选队列与读取额度游标、目标版本绑定与重判、借片证据、余片异或验证和采用记录",
+      "consumers": "借片工作台面板、HTTP 借片入口与 examples.borrow_demo 示范"
     }
   ],
   "workflows": [
@@ -470,6 +477,32 @@
         "POST /loom-api/write",
         "提交竞争只能发布一个后继；重开读取持久版本与凭据",
         "一个请求 200 另一个 409，重启可重现字节"
+      ]
+    },
+    {
+      "id": "borrow",
+      "name": "借片恢复",
+      "entry": "POST /loom-api/borrow/scan",
+      "success": "三成员只读源介质按额度逐次给出旧内容、无关同长片与命中片，借片后余片经异或与摘要证实并封存采用记录",
+      "failure": "额度用尽或匹配不足时持久化游标并列出卡住目标槽；目标发布新版本后旧证据按新目标重判，失效则拒绝投用",
+      "module_ids": [
+        "borrow",
+        "access",
+        "geometry",
+        "layout",
+        "encoding",
+        "catalog",
+        "media",
+        "probe",
+        "journal",
+        "transport"
+      ],
+      "verification": "python3 -m examples.walk borrow",
+      "steps": [
+        "三成员只读介质对五成员目标双缺片条带建立借片会话",
+        "每批候选读取额度用尽即保存进度并报告卡住槽",
+        "目标新版本下已有证据重新判断，命中片借取并验证其余缺片",
+        "采用记录指明介质与片段坐标并可独立复核，源介质指纹不变"
       ]
     }
   ],

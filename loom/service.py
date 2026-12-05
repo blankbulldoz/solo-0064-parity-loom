@@ -1,6 +1,8 @@
 from dataclasses import asdict
+from pathlib import Path
 
 from . import inventory, journal, rebuild, reports, topology
+from .borrow import BorrowWorkflow, verify_sealed_record
 from .catalog import Catalog
 from .durability import ensure_directory
 from .geometry import integer
@@ -14,11 +16,21 @@ from .writepath import write_blocks
 
 class Array:
     def __init__(self, root, geometry=None):
+        self.root = Path(root)
         if geometry is not None:
             ensure_directory(root)
         self.catalog = Catalog(root / 'loom.sqlite3', geometry)
         self.geometry = self.catalog.geometry
         self.media = Media(root / 'member-media', self.geometry.block_bytes)
+        self._borrow = None
+
+    @property
+    def borrow(self):
+        # 借片子系统按需创建：用 Array 仅搭建/写入外部源介质时，不得在源根
+        # 下产生 borrow 进度目录；只有目标阵列的借片入口才初始化状态存储。
+        if self._borrow is None:
+            self._borrow = BorrowWorkflow(self.root, self.catalog, self.media)
+        return self._borrow
 
     def orient(self):
         with self.catalog.transaction() as view:
@@ -93,3 +105,31 @@ class Array:
         with self.catalog.transaction() as view:
             revision = view.revision()
             return dict(revision=revision, members=inventory.size_groups(view, self.media))
+
+    # ---------------------------------------------------------- 借片恢复工作流
+    def borrow_attach(self, source, stripe, address=None, label=None):
+        return self.borrow.attach(source, stripe, address=address, label=label)
+
+    def borrow_state(self, session_id):
+        return self.borrow.state(session_id)
+
+    def borrow_sessions(self):
+        return dict(sessions=self.borrow.sessions())
+
+    def borrow_scan(self, session_id, budget, stop_on_match=True):
+        return self.borrow.scan(session_id, budget, stop_on_match=stop_on_match)
+
+    def borrow_rejudge(self, session_id):
+        return self.borrow.rejudge(session_id)
+
+    def borrow_adopt(self, session_id, candidate):
+        return self.borrow.adopt(session_id, candidate)
+
+    def borrow_apply(self, session_id):
+        return self.borrow.apply(session_id)
+
+    def borrow_record(self, session_id=None):
+        return self.borrow.record(session_id)
+
+    def borrow_verify(self, session_id):
+        return verify_sealed_record(self.borrow.record(session_id))

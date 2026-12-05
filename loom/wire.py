@@ -10,6 +10,7 @@ MAX_BODY = 220_000
 MAX_NUMBER = (1 << 63) - 1
 _DECIMAL = re.compile(r'[0-9]{1,19}\Z')
 _HEX = re.compile(r'[0-9a-fA-F]+\Z')
+_SESSION = re.compile(r'^bs-[0-9a-f]{12}\Z')
 
 
 def query_values(query):
@@ -47,6 +48,36 @@ def body_int(body, name, *, optional=False):
     if optional and value is None:
         return None
     return integer(value, 0, MAX_NUMBER, name)
+
+
+def query_session(query, name='session'):
+    value = query.get(name)
+    if not isinstance(value, str) or not _SESSION.fullmatch(value):
+        raise invalid(f'查询字段 {name} 须为借片会话编号')
+    return value
+
+
+def body_session(body):
+    value = body.get('session')
+    if not isinstance(value, str) or not _SESSION.fullmatch(value):
+        raise invalid('session 须为借片会话编号')
+    return value
+
+
+def body_text(body, name, *, max_len=4096, optional=False):
+    value = body.get(name)
+    if optional and value is None:
+        return None
+    if not isinstance(value, str) or not value.strip() or len(value) > max_len:
+        raise invalid(f'{name} 须为长度不超过 {max_len} 的非空文本')
+    return value
+
+
+def body_bool(body, name, *, default=True):
+    value = body.get(name, default)
+    if type(value) is not bool:
+        raise invalid(f'{name} 须为布尔值')
+    return value
 
 
 def write_payload(body, geometry):

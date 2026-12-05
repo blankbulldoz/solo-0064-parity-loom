@@ -69,6 +69,34 @@
       <details class="action-drawer"><summary>指令回执</summary><div id="events" class="events"></div><div class="inputs"><button id="event-next" type="button">更新回执</button></div></details></div>
     </section>
   </div>
+  <div class="board">
+    <section class="panel borrow-panel" aria-labelledby="borrow-title">
+      <header class="panel-title"><div><h2 id="borrow-title">借片恢复 · 只读演练介质</h2><p>挂载自带栅衡目录的外部介质（成员数可不同、块大小须相同），按候选读取额度逐次检索同一逻辑地址的历史字节；证据随目标条带版本重新判断，最终封存可复核的采用记录。</p></div><span id="borrow-status" class="tag">未建立会话</span></header>
+      <div class="interior">
+        <form id="borrow-attach-form" class="inputs">
+          <label>源介质根目录 <input name="source" type="text" required spellcheck="false" placeholder="例如 /tmp/drill-medium（含 loom.sqlite3）"></label>
+          <label>目标条带 <input name="stripe" type="number" min="0" step="1" value="0" required></label>
+          <label>逻辑地址 <input name="address" type="number" min="0" step="1" value="2"></label>
+          <label>介质标签 <input name="label" type="text" maxlength="64" placeholder="可选"></label>
+          <button class="primary" type="submit">附加并建会话</button>
+          <button id="borrow-load-latest" type="button">载入最近会话</button>
+        </form>
+        <form id="borrow-scan-form" class="inputs borrow-controls" hidden>
+          <label>本次候选读取额度 <input name="budget" type="number" min="1" max="128" step="1" value="2" required></label>
+          <button class="primary" type="submit">逐次扫描</button>
+          <button id="borrow-rejudge" type="button">按当前目标重判</button>
+          <button id="borrow-adopt" type="button">借用命中片并验证余片</button>
+          <button id="borrow-apply" type="button">写回目标并封存记录</button>
+          <button id="borrow-verify" type="button">复核封存记录</button>
+        </form>
+        <div id="borrow-notice" class="notice" role="status" aria-live="polite" hidden></div>
+        <div id="borrow-summary" class="borrow-summary"></div>
+        <div id="borrow-candidates" class="scroll-table"></div>
+        <details class="action-drawer" open><summary>扫描批次、版本重判与卡住槽</summary><div id="borrow-trace" class="events borrow-trace"></div></details>
+        <div id="borrow-record" class="scroll-table"></div>
+      </div>
+    </section>
+  </div>
 </main>
 </body>
 </html>
