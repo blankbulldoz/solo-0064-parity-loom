@@ -48,4 +48,16 @@ python3 -m compileall -q loom examples
 python3 -m examples.walk all
 ```
 
-`examples.walk` 使用临时介质目录和实际 HTTP 服务。不接触 `.loom-local`。可将 `all` 改为 `read`、`reattach`、`scrub`、`progress`、`step`、`activate`、`restart` 等名字。`restart` 检查两个持同一修订的并发写入只会成功一个，并核对重新打开后的字节与回执。独立自动化测试套件延期。
+`examples.walk` 使用临时介质目录和实际 HTTP 服务。不接触 `.loom-local`。可将 `all` 改为 `read`、`reattach`、`scrub`、`progress`、`step`、`activate`、`restart` 等名字。`restart` 检查两个持同一修订的并发写入只会成功一个，并核对重新打开后的字节与回执。
+
+## 独立物理核对
+
+读回正常可能只说明读和写共用同一套地址计算。`audit/` 是不依赖映射输出的独立核对套件：自带只按契约公式（校验槽 `条带号 % 成员数`、数据槽按成员编号升序、LBA 整除宽度定位）计算的预言机，直接枚举 `member-media` 文件字节并只读核对 `loom.sqlite3`，再与真实 `Array` 读写结果比对。
+
+```sh
+python3 -m audit                      # 14 场景 / 92 检查，两种成员数（4×16B、5×32B）
+python3 -m unittest discover -s tests # 同一编排的 unittest 入口
+python3 -m audit --only swap          # 只复跑槽对调负对照
+```
+
+覆盖完整校验槽轮换、跨条带边界写入、显式真实零块与从未发布的隐式零；在临时阵列上施加同条带单片/双片物理失效，区分双片下请求落在完好数据（direct）与损坏数据（`unrecoverable`），并与跨条带只坏一片对照。套件还用选定输入（LBA0=`aa…`→member-01、LBA1=`55…`→member-02）证明：相邻数据槽在映射中对调时普通写后读仍全对，但独立字节核对报 `adjacent_data_slot_transposition`；同一组输入在单片故障下区分“命中坏槽（reconstructed）”与“仅同条带（direct）”。每次运行生成 `audit-evidence/REPORT.md` 与 `evidence.json`（含逻辑地址、成员文件相对路径、完整 hex、XOR 校验与错误信封），场景阵列保留在 `audit-evidence/runs/<run>/arrays/` 供 `xxd` 复查。值班复跑与 `R1`–`R10` 规则定位见 `audit/README.md`。

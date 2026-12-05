@@ -7,7 +7,7 @@
     ".js",
     ".css"
   ],
-  "build_command": "python3 -m compileall -q loom examples",
+  "build_command": "python3 -m compileall -q loom examples audit tests",
   "run_command": "python3 -m loom --demo",
   "testing": "deferred",
   "workflow_checks": [
@@ -78,6 +78,14 @@
     {
       "workflow_id": "restart",
       "command": "python3 -m examples.walk restart"
+    },
+    {
+      "workflow_id": "physical-audit",
+      "command": "python3 -m audit"
+    },
+    {
+      "workflow_id": "physical-audit-unittest",
+      "command": "python3 -m unittest discover -s tests"
     }
   ]
 }
