@@ -46,6 +46,19 @@ python3 -m loom --root /tmp/loom-five --create 5 20 32 --port 8725
 ```sh
 python3 -m compileall -q loom examples
 python3 -m examples.walk all
+python3 -m examples.recovery
 ```
 
 `examples.walk` 使用临时介质目录和实际 HTTP 服务。不接触 `.loom-local`。可将 `all` 改为 `read`、`reattach`、`scrub`、`progress`、`step`、`activate`、`restart` 等名字。`restart` 检查两个持同一修订的并发写入只会成功一个，并核对重新打开后的字节与回执。独立自动化测试套件延期。
+
+### 断点恢复强停演练
+
+`examples.recovery` 在全新临时目录中启动真实 HTTP 服务（独立子进程），不导入任何 `loom` 模块做预期计算：条带几何、轮转校验位置、异或方程、摘要和旧/新两代完整物理片段均由演练脚本独立推导。流程覆盖写入路径上两个真实崩溃窗口，各跑一轮：
+
+1. 在临时介质先写两条相邻条带（条带 1、2）的旧值，再准备旧、新两组逻辑输入与预期；
+2. 让真实服务提交一笔同时部分覆盖两条带的写入（LBA 3–6）；
+3. `pre_commit` 窗口：首条带新代片段已原子落盘、目录事务尚未提交时强停；
+4. `post_commit` 窗口：目录事务（含新指针与回执）已提交、HTTP 成功应答尚未发出时强停；
+5. 每次强停后先在进程已死、目录未重开的状态下取证（闸门标记、修订、回执、物理孤儿片），再从同一目录重开，复核整段字节与回执，并隔离一个承载已改块的成员强制走异或重建再读，避免健康直读掩盖混代。
+
+崩溃注入由 `loom/faultgate.py` 提供，**默认完全关闭**，仅当设置 `LOOM_FAULT_BARRIER=pre_commit|post_commit` 时才在对应检查点以 `SIGKILL` 终止进程；正常启动不设置该变量，写入路径行为不变。演练任一混代、异或、摘要、修订时序或回执不符都会以非零状态退出并逐条列出不符项，`--self-fail` 可单独验证失败路径本身有效。
